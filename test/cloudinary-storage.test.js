@@ -77,7 +77,8 @@ test("Cloudinary uploads, buffer streams, and deletion use sanitized SDK operati
         process.env.NODE_ENV = "test";
         configureTestCloudinary();
 
-        cloudinary.uploader.upload = async (filePath, options) => {
+        cloudinary.uploader.upload = async function (filePath, options) {
+            assert.equal(arguments.length, 2, "the promise-based upload call must not include a callback");
             assert.equal(filePath, "staged-image.png");
             assert.equal(options.resource_type, "image");
             return {
@@ -91,9 +92,10 @@ test("Cloudinary uploads, buffer streams, and deletion use sanitized SDK operati
             publicId: "blogify/test",
         });
 
-        cloudinary.uploader.upload_stream = (callback, options) => {
+        cloudinary.uploader.upload_stream = (options, callback) => {
             assert.equal(options.folder, "blogify/profiles");
             assert.equal(options.resource_type, "image");
+            assert.equal(typeof callback, "function");
             const stream = new Writable({
                 write(chunk, encoding, done) {
                     done();
@@ -123,6 +125,38 @@ test("Cloudinary uploads, buffer streams, and deletion use sanitized SDK operati
         cloudinary.uploader.upload = originalUpload;
         cloudinary.uploader.upload_stream = originalUploadStream;
         cloudinary.uploader.destroy = originalDestroy;
+        restoreEnvironment(previousEnvironment);
+        if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = previousNodeEnv;
+    }
+});
+
+test("Cloudinary stream failures reject with a sanitized operation error", async () => {
+    const previousEnvironment = saveEnvironment();
+    const originalUploadStream = cloudinary.uploader.upload_stream;
+    const previousNodeEnv = process.env.NODE_ENV;
+    try {
+        process.env.NODE_ENV = "test";
+        configureTestCloudinary();
+        cloudinary.uploader.upload_stream = (options, callback) => {
+            assert.equal(options.resource_type, "image");
+            assert.equal(typeof callback, "function");
+            const stream = new Writable({
+                write(chunk, encoding, done) {
+                    done();
+                },
+            });
+            stream.on("finish", () => callback(new Error("private provider response")));
+            return stream;
+        };
+
+        await assert.rejects(uploadBuffer(Buffer.from("validated image")), (error) => {
+            assert.ok(error instanceof CloudinaryOperationError);
+            assert.doesNotMatch(error.message, /private provider response/);
+            return true;
+        });
+    } finally {
+        cloudinary.uploader.upload_stream = originalUploadStream;
         restoreEnvironment(previousEnvironment);
         if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
         else process.env.NODE_ENV = previousNodeEnv;

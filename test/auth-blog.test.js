@@ -221,7 +221,31 @@ test("signup, signin, logout, blog ownership, comments, and image validation wor
             process.env.CLOUDINARY_CLOUD_NAME = "test-cloud";
             process.env.CLOUDINARY_API_KEY = "test-key";
             process.env.CLOUDINARY_API_SECRET = "test-secret";
-            cloudinary.uploader.upload = async (filePath, options) => {
+            let failedUploadPath;
+            cloudinary.uploader.upload = async function (filePath) {
+                failedUploadPath = filePath;
+                throw new Error("private provider response");
+            };
+            const failedCloudForm = new FormData();
+            failedCloudForm.append("title", "Cloudinary failure test story");
+            failedCloudForm.append("body", "A test story body with enough detail to verify safe upload failure handling.");
+            failedCloudForm.append("coverImage", new Blob([
+                Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+            ], { type: "image/png" }), "cover.png");
+            const failedCloudUpload = await fetch(`${baseUrl}/blog/add-new`, {
+                method: "POST",
+                headers: { Cookie: `token=${token}` },
+                body: failedCloudForm,
+            });
+            const failedCloudHtml = await failedCloudUpload.text();
+            assert.equal(failedCloudUpload.status, 502);
+            assert.match(failedCloudHtml, /Cloud image storage could not complete/);
+            assert.doesNotMatch(failedCloudHtml, /private provider response/);
+            assert.equal(await Blog.exists({ title: "Cloudinary failure test story" }), null);
+            await assert.rejects(fs.stat(failedUploadPath), { code: "ENOENT" });
+
+            cloudinary.uploader.upload = async function (filePath, options) {
+                assert.equal(arguments.length, 2);
                 const publicId = `blogify/test/${suffix}/${uploadedAssets.length + 1}`;
                 uploadedAssets.push({ filePath, folder: options.folder, publicId });
                 return {

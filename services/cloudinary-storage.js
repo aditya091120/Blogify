@@ -99,7 +99,10 @@ function uploadBuffer(buffer, options = {}) {
 
     return new Promise((resolve, reject) => {
         try {
-            const stream = client.uploader.upload_stream((error, result) => {
+            const stream = client.uploader.upload_stream({
+                ...options,
+                resource_type: "image",
+            }, (error, result) => {
                 if (error) {
                     return reject(new CloudinaryOperationError());
                 }
@@ -108,9 +111,6 @@ function uploadBuffer(buffer, options = {}) {
                 } catch (validationError) {
                     return reject(validationError);
                 }
-            }, {
-                ...options,
-                resource_type: "image",
             });
 
             stream.on("error", () => reject(new CloudinaryOperationError()));

@@ -224,9 +224,31 @@ test("profile routes validate, upload, replace, and remove only the authenticate
         process.env.CLOUDINARY_API_SECRET = "test-secret";
         const deletedCloudinaryIds = [];
         let cloudinaryUploadCount = 0;
-        cloudinary.uploader.upload_stream = (callback, options) => {
+        cloudinary.uploader.upload_stream = (options, callback) => {
+            assert.equal(typeof callback, "function");
+            const stream = new Writable({
+                write(chunk, encoding, done) {
+                    done();
+                },
+            });
+            stream.on("finish", () => callback(new Error("private provider response")));
+            return stream;
+        };
+        const failedCloudProfileUpload = await fetch(`${baseUrl}/profile/picture`, {
+            method: "POST",
+            headers: cookieHeaders(ownerToken),
+            body: pictureForm(pngSignature, "image/png"),
+        });
+        const failedCloudProfileHtml = await failedCloudProfileUpload.text();
+        assert.equal(failedCloudProfileUpload.status, 502);
+        assert.match(failedCloudProfileHtml, /Cloud image storage could not complete/);
+        assert.doesNotMatch(failedCloudProfileHtml, /private provider response/);
+        assert.equal((await User.findById(owner._id)).profileImageURL, "/images/default.png");
+
+        cloudinary.uploader.upload_stream = (options, callback) => {
             assert.equal(options.folder, `blogify/profiles/${owner._id}`);
             assert.equal(options.resource_type, "image");
+            assert.equal(typeof callback, "function");
             cloudinaryUploadCount += 1;
             const publicId = `blogify/profiles/${owner._id}/${cloudinaryUploadCount}`;
             const stream = new Writable({
