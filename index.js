@@ -3,7 +3,7 @@ require("dotenv").config({ path: path.resolve(__dirname, ".env") });
 
 const mongoose = require("mongoose");
 const app = require("./app");
-const { UPLOADS_DIRECTORY, DEFAULT_UPLOADS_DIRECTORY } = require("./services/upload-storage");
+const { isCloudinaryConfigured } = require("./services/cloudinary-storage");
 
 const PORT = Number(process.env.PORT) || 8000;
 const MONGODB_URI = process.env.MONGODB_URI;
@@ -12,8 +12,8 @@ if (!MONGODB_URI) {
     throw new Error("MONGODB_URI must be configured in the environment.");
 }
 
-if (process.env.NODE_ENV === "production" && UPLOADS_DIRECTORY === DEFAULT_UPLOADS_DIRECTORY) {
-    console.error("Warning: production uploads use local disk. Configure UPLOADS_DIRECTORY on a persistent Render disk.");
+if (process.env.NODE_ENV === "production" && !isCloudinaryConfigured()) {
+    console.error("Warning: Cloudinary image storage is not configured; image uploads will be unavailable.");
 }
 
 mongoose.connection.on("disconnected", () => {

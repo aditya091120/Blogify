@@ -139,13 +139,17 @@ test("authentication pages validate inputs and expired JWTs lose access", async 
     }
 });
 
-test("production image uploads are rejected without configured durable storage", {
-    skip: process.env.UPLOADS_DIRECTORY && process.env.UPLOADS_DIRECTORY.trim()
-        ? "UPLOADS_DIRECTORY is configured, so the default-local-storage rejection scenario does not apply."
-        : false,
-}, async () => {
+test("production image uploads require Cloudinary credentials", async () => {
     const previousNodeEnv = process.env.NODE_ENV;
+    const previousCloudinaryValues = {
+        CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME,
+        CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY,
+        CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET,
+    };
     process.env.NODE_ENV = "production";
+    delete process.env.CLOUDINARY_CLOUD_NAME;
+    delete process.env.CLOUDINARY_API_KEY;
+    delete process.env.CLOUDINARY_API_SECRET;
     const ownerId = new mongoose.Types.ObjectId();
     const uploadDirectory = path.resolve("public", "uploads", String(ownerId));
     const ownerToken = createTokenForUser({
@@ -155,11 +159,9 @@ test("production image uploads are rejected without configured durable storage",
         role: "USER",
     });
     let server;
-    let mayRemoveUploadDirectory = false;
 
     try {
         await assert.rejects(fs.stat(uploadDirectory), { code: "ENOENT" });
-        mayRemoveUploadDirectory = true;
         server = app.listen(0);
         await new Promise((resolve) => server.once("listening", resolve));
         const baseUrl = `http://127.0.0.1:${server.address().port}`;
@@ -176,20 +178,17 @@ test("production image uploads are rejected without configured durable storage",
             body: form,
         });
         assert.equal(response.status, 503);
-        assert.match(await response.text(), /Image uploads are paused until durable storage is configured/);
-        assert.deepEqual(await fs.readdir(uploadDirectory), []);
+        assert.match(await response.text(), /Cloudinary image storage is not configured/);
+        await assert.rejects(fs.stat(uploadDirectory), { code: "ENOENT" });
     } finally {
         if (server) {
             await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
         }
-        if (mayRemoveUploadDirectory) {
-            try {
-                await fs.rmdir(uploadDirectory);
-            } catch (error) {
-                if (error.code !== "ENOENT") throw error;
-            }
-        }
         if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
         else process.env.NODE_ENV = previousNodeEnv;
+        for (const [key, value] of Object.entries(previousCloudinaryValues)) {
+            if (value === undefined) delete process.env[key];
+            else process.env[key] = value;
+        }
     }
 });

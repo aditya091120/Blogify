@@ -2,10 +2,12 @@ require("dotenv").config();
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
 const { createHmac, randomBytes } = require("node:crypto");
 const cookieParser = require("cookie-parser");
 const express = require("express");
 const mongoose = require("mongoose");
+const cloudinary = require("cloudinary").v2;
 
 const app = require("../app");
 const Blog = require("../models/blog");
@@ -202,6 +204,117 @@ test("signup, signin, logout, blog ownership, comments, and image validation wor
         });
         assert.equal(invalidUpload.status, 400);
         assert.match(await invalidUpload.text(), /Only JPEG, PNG, and WebP/);
+
+        const cloudinaryKeys = [
+            "CLOUDINARY_CLOUD_NAME",
+            "CLOUDINARY_API_KEY",
+            "CLOUDINARY_API_SECRET",
+        ];
+        const previousCloudinaryValues = Object.fromEntries(
+            cloudinaryKeys.map((key) => [key, process.env[key]])
+        );
+        const originalCloudinaryUpload = cloudinary.uploader.upload;
+        const originalCloudinaryDestroy = cloudinary.uploader.destroy;
+        const uploadedAssets = [];
+        const deletedPublicIds = [];
+        try {
+            process.env.CLOUDINARY_CLOUD_NAME = "test-cloud";
+            process.env.CLOUDINARY_API_KEY = "test-key";
+            process.env.CLOUDINARY_API_SECRET = "test-secret";
+            cloudinary.uploader.upload = async (filePath, options) => {
+                const publicId = `blogify/test/${suffix}/${uploadedAssets.length + 1}`;
+                uploadedAssets.push({ filePath, folder: options.folder, publicId });
+                return {
+                    secure_url: `https://res.cloudinary.com/test-cloud/image/upload/${publicId}.png`,
+                    public_id: publicId,
+                };
+            };
+            cloudinary.uploader.destroy = async (publicId) => {
+                deletedPublicIds.push(publicId);
+                return { result: "ok" };
+            };
+
+            const cloudUploadForm = new FormData();
+            cloudUploadForm.append("title", "Cloudinary storage test story");
+            cloudUploadForm.append("body", "A test story body with enough detail to verify cloud image handling.");
+            cloudUploadForm.append("coverImage", new Blob([
+                Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+            ], { type: "image/png" }), "cover.png");
+            cloudUploadForm.append("additionalImages", new Blob([
+                Buffer.from([0xff, 0xd8, 0xff]),
+            ], { type: "image/jpeg" }), "additional.jpg");
+            const cloudUpload = await fetch(`${baseUrl}/blog/add-new`, {
+                method: "POST",
+                headers: { Cookie: `token=${token}` },
+                body: cloudUploadForm,
+                redirect: "manual",
+            });
+            const cloudBlog = await Blog.findOne({ title: "Cloudinary storage test story" });
+            if (cloudBlog) {
+                createdBlogIds.push(cloudBlog._id);
+            }
+            assert.equal(cloudUpload.status, 302);
+            assert.ok(cloudBlog);
+            assert.match(cloudBlog.coverImageURL, /^https:\/\/res\.cloudinary\.com\//);
+            assert.equal(cloudBlog.coverImagePublicId, uploadedAssets[0].publicId);
+            assert.match(cloudBlog.additionalImages[0], /^https:\/\/res\.cloudinary\.com\//);
+            assert.deepEqual(cloudBlog.additionalImagePublicIds, [uploadedAssets[1].publicId]);
+            assert.equal(uploadedAssets.length, 2);
+            assert.ok(uploadedAssets.every((asset) => asset.folder === `blogify/blogs/${owner._id}`));
+            for (const asset of uploadedAssets) {
+                await assert.rejects(fs.stat(asset.filePath), { code: "ENOENT" });
+            }
+
+            const editCloudForm = new FormData();
+            editCloudForm.append("title", "Cloudinary storage test story updated");
+            editCloudForm.append("body", "The updated story verifies Cloudinary image replacement and removal.");
+            editCloudForm.append("category", "Testing");
+            editCloudForm.append("tags", "");
+            editCloudForm.append("removeAdditionalImages", cloudBlog.additionalImages[0]);
+            editCloudForm.append("coverImage", new Blob([
+                Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+            ], { type: "image/png" }), "replacement-cover.png");
+            editCloudForm.append("additionalImages", new Blob([
+                Buffer.from([0xff, 0xd8, 0xff]),
+            ], { type: "image/jpeg" }), "replacement-additional.jpg");
+            const cloudEdit = await fetch(`${baseUrl}/blog/${cloudBlog._id}/edit`, {
+                method: "POST",
+                headers: { Cookie: `token=${token}` },
+                body: editCloudForm,
+                redirect: "manual",
+            });
+            assert.equal(cloudEdit.status, 302);
+            const updatedCloudBlog = await Blog.findById(cloudBlog._id);
+            assert.equal(updatedCloudBlog.coverImagePublicId, uploadedAssets[2].publicId);
+            assert.deepEqual(updatedCloudBlog.additionalImagePublicIds, [uploadedAssets[3].publicId]);
+            assert.deepEqual(deletedPublicIds, [
+                uploadedAssets[1].publicId,
+                uploadedAssets[0].publicId,
+            ]);
+            for (const asset of uploadedAssets.slice(2)) {
+                await assert.rejects(fs.stat(asset.filePath), { code: "ENOENT" });
+            }
+
+            const cloudDelete = await fetch(`${baseUrl}/blog/${cloudBlog._id}/delete`, {
+                method: "POST",
+                headers: { Cookie: `token=${token}` },
+                redirect: "manual",
+            });
+            assert.equal(cloudDelete.status, 302);
+            assert.deepEqual(deletedPublicIds, [
+                uploadedAssets[1].publicId,
+                uploadedAssets[0].publicId,
+                uploadedAssets[2].publicId,
+                uploadedAssets[3].publicId,
+            ]);
+        } finally {
+            cloudinary.uploader.upload = originalCloudinaryUpload;
+            cloudinary.uploader.destroy = originalCloudinaryDestroy;
+            for (const [key, value] of Object.entries(previousCloudinaryValues)) {
+                if (value === undefined) delete process.env[key];
+                else process.env[key] = value;
+            }
+        }
 
         const deleteBlog = await fetch(`${baseUrl}/blog/${blogId}/delete`, {
             method: "POST",

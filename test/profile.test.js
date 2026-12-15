@@ -4,9 +4,11 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const { Writable } = require("node:stream");
 const cookieParser = require("cookie-parser");
 const express = require("express");
 const mongoose = require("mongoose");
+const cloudinary = require("cloudinary").v2;
 
 const Blog = require("../models/blog");
 const User = require("../models/user");
@@ -70,6 +72,16 @@ test("profile routes validate, upload, replace, and remove only the authenticate
     };
     const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
     const createdProfileFiles = [];
+    const cloudinaryKeys = [
+        "CLOUDINARY_CLOUD_NAME",
+        "CLOUDINARY_API_KEY",
+        "CLOUDINARY_API_SECRET",
+    ];
+    const previousCloudinaryValues = Object.fromEntries(
+        cloudinaryKeys.map((key) => [key, process.env[key]])
+    );
+    const originalCloudinaryUploadStream = cloudinary.uploader.upload_stream;
+    const originalCloudinaryDestroy = cloudinary.uploader.destroy;
 
     try {
         const anonymousProfile = await fetch(`${baseUrl}/profile`, { redirect: "manual" });
@@ -206,7 +218,73 @@ test("profile routes validate, upload, replace, and remove only the authenticate
         assert.equal(removePicture.status, 302);
         assert.equal((await User.findById(owner._id)).profileImageURL, "/images/default.png");
         await assert.rejects(fs.stat(webpPath), { code: "ENOENT" });
+
+        process.env.CLOUDINARY_CLOUD_NAME = "test-cloud";
+        process.env.CLOUDINARY_API_KEY = "test-key";
+        process.env.CLOUDINARY_API_SECRET = "test-secret";
+        const deletedCloudinaryIds = [];
+        let cloudinaryUploadCount = 0;
+        cloudinary.uploader.upload_stream = (callback, options) => {
+            assert.equal(options.folder, `blogify/profiles/${owner._id}`);
+            assert.equal(options.resource_type, "image");
+            cloudinaryUploadCount += 1;
+            const publicId = `blogify/profiles/${owner._id}/${cloudinaryUploadCount}`;
+            const stream = new Writable({
+                write(chunk, encoding, done) {
+                    done();
+                },
+            });
+            stream.on("finish", () => callback(null, {
+                secure_url: `https://res.cloudinary.com/test-cloud/image/upload/${cloudinaryUploadCount}.png`,
+                public_id: publicId,
+            }));
+            return stream;
+        };
+        cloudinary.uploader.destroy = async (publicId) => {
+            deletedCloudinaryIds.push(publicId);
+            return { result: "ok" };
+        };
+
+        const cloudProfileUpload = await fetch(`${baseUrl}/profile/picture`, {
+            method: "POST",
+            headers: cookieHeaders(ownerToken),
+            body: pictureForm(pngSignature, "image/png"),
+            redirect: "manual",
+        });
+        assert.equal(cloudProfileUpload.status, 302);
+        const ownerAfterCloudUpload = await User.findById(owner._id);
+        assert.equal(ownerAfterCloudUpload.profileImageURL, "https://res.cloudinary.com/test-cloud/image/upload/1.png");
+        assert.equal(ownerAfterCloudUpload.profileImagePublicId, `blogify/profiles/${owner._id}/1`);
+
+        const cloudProfileReplacement = await fetch(`${baseUrl}/profile/picture`, {
+            method: "POST",
+            headers: cookieHeaders(ownerToken),
+            body: pictureForm(Buffer.from([0xff, 0xd8, 0xff]), "image/jpeg", "replacement.jpg"),
+            redirect: "manual",
+        });
+        assert.equal(cloudProfileReplacement.status, 302);
+        const ownerAfterCloudReplacement = await User.findById(owner._id);
+        assert.equal(ownerAfterCloudReplacement.profileImagePublicId, `blogify/profiles/${owner._id}/2`);
+        assert.deepEqual(deletedCloudinaryIds, [`blogify/profiles/${owner._id}/1`]);
+
+        const removeCloudProfilePicture = await fetch(`${baseUrl}/profile/picture/remove`, {
+            method: "POST",
+            headers: cookieHeaders(ownerToken),
+            redirect: "manual",
+        });
+        assert.equal(removeCloudProfilePicture.status, 302);
+        assert.equal((await User.findById(owner._id)).profileImageURL, "/images/default.png");
+        assert.deepEqual(deletedCloudinaryIds, [
+            `blogify/profiles/${owner._id}/1`,
+            `blogify/profiles/${owner._id}/2`,
+        ]);
     } finally {
+        cloudinary.uploader.upload_stream = originalCloudinaryUploadStream;
+        cloudinary.uploader.destroy = originalCloudinaryDestroy;
+        for (const [key, value] of Object.entries(previousCloudinaryValues)) {
+            if (value === undefined) delete process.env[key];
+            else process.env[key] = value;
+        }
         await Promise.all(createdProfileFiles.map((filePath) => fs.unlink(filePath).catch((error) => {
             if (error.code !== "ENOENT") throw error;
         })));

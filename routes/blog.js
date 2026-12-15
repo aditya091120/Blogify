@@ -3,6 +3,7 @@ const { Router } = require("express");
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
+const os = require("os");
 const { createHash, randomBytes } = require("crypto");
 
 const Blog = require("../models/blog");
@@ -13,10 +14,16 @@ const BlogView = require("../models/blogView");
 const { normalizeTags, getReadingTimeMinutes } = require("../services/blog-content");
 const { requireAuthentication } = require("../middlewares/authentication");
 const {
-    DEFAULT_UPLOADS_DIRECTORY,
     UPLOADS_DIRECTORY,
     findExistingUploadPath,
 } = require("../services/upload-storage");
+const {
+    CloudinaryOperationError,
+    ImageStorageConfigurationError,
+    deleteImage: deleteCloudinaryImage,
+    getImageStorageMode,
+    uploadFile: uploadCloudinaryFile,
+} = require("../services/cloudinary-storage");
 
 const router = Router();
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
@@ -51,10 +58,26 @@ function getUploadedFiles(req) {
     return req.files ? Object.values(req.files).flat() : [];
 }
 
-async function removeUploadedAssets(imageURLs) {
+async function removeUploadedAssets(assets) {
     let firstError;
-    for (const imageURL of imageURLs) {
-        const filePath = await findExistingUploadPath(imageURL);
+    for (const asset of assets) {
+        const imageAsset = typeof asset === "string" ? { url: asset } : asset;
+        if (!imageAsset) {
+            continue;
+        }
+
+        if (imageAsset.publicId) {
+            try {
+                await deleteCloudinaryImage(imageAsset.publicId);
+            } catch (error) {
+                if (!firstError) {
+                    firstError = error;
+                }
+            }
+            continue;
+        }
+
+        const filePath = await findExistingUploadPath(imageAsset.url);
         if (!filePath) {
             continue;
         }
@@ -75,34 +98,69 @@ async function removeUploadedAssets(imageURLs) {
 
 async function cleanupNewUploads(req) {
     for (const file of getUploadedFiles(req)) {
+        if (file.cloudinaryAsset && file.cloudinaryAsset.publicId) {
+            try {
+                await deleteCloudinaryImage(file.cloudinaryAsset.publicId);
+            } catch (error) {
+                console.error("Could not remove an unassociated Cloudinary image:", error.name || "Error");
+            }
+        }
         try {
             await fs.promises.unlink(file.path);
         } catch (error) {
             if (error.code !== "ENOENT") {
-                console.error("Failed to remove an unassociated blog image:", error);
+                console.error("Failed to remove an unassociated blog image:", error.name || "Error");
             }
         }
     }
     req.files = {};
 }
 
-async function requirePersistentBlogUploadStorage(req, res, next) {
-    if (process.env.NODE_ENV !== "production"
-        || UPLOADS_DIRECTORY !== DEFAULT_UPLOADS_DIRECTORY
-        || getUploadedFiles(req).length === 0) {
-        return next();
+async function cleanupStagedFiles(req) {
+    for (const file of getUploadedFiles(req)) {
+        try {
+            await fs.promises.unlink(file.path);
+        } catch (error) {
+            if (error.code !== "ENOENT") {
+                console.error("Failed to remove a staged blog image:", error.name || "Error");
+            }
+        }
     }
-
-    await cleanupNewUploads(req);
-    return res.status(503).render("error", {
-        statusCode: 503,
-        title: "Image storage unavailable",
-        message: "Image uploads are paused until durable storage is configured. Text-only story changes are still available.",
-    });
 }
 
-function getImageURL(userId, file) {
-    return `/uploads/${userId}/${file.filename}`;
+function getUploadModeForRequest(req) {
+    if (!req.uploadMode) {
+        req.uploadMode = getImageStorageMode();
+    }
+    return req.uploadMode;
+}
+
+function getImageAsset(userId, file) {
+    if (file.cloudinaryAsset) {
+        return {
+            url: file.cloudinaryAsset.secureUrl,
+            publicId: file.cloudinaryAsset.publicId,
+        };
+    }
+    return {
+        url: `/uploads/${userId}/${file.filename}`,
+        publicId: "",
+    };
+}
+
+async function uploadBlogFilesToCloudinary(req, userId) {
+    if (getUploadedFiles(req).length === 0) {
+        return;
+    }
+    if (getUploadModeForRequest(req) !== "cloudinary") {
+        return;
+    }
+
+    for (const file of getUploadedFiles(req)) {
+        file.cloudinaryAsset = await uploadCloudinaryFile(file.path, {
+            folder: `blogify/blogs/${userId}`,
+        });
+    }
 }
 
 async function restoreComments(comments) {
@@ -299,7 +357,16 @@ async function renderBlogDetail(req, res, blogId, errorMessage, commentContent, 
 // Multer Storage Configuration
 const storage = multer.diskStorage({
     destination: function (req, file, cb) {
-        const uploadPath = path.resolve(UPLOADS_DIRECTORY, String(req.user._id));
+        let mode;
+        try {
+            mode = getUploadModeForRequest(req);
+        } catch (error) {
+            return cb(error);
+        }
+
+        const uploadPath = mode === "cloudinary"
+            ? path.join(os.tmpdir(), "blogify-cloudinary-staging")
+            : path.resolve(UPLOADS_DIRECTORY, String(req.user._id));
         fs.mkdir(uploadPath, { recursive: true }, (error) => {
             if (error) {
                 return cb(error);
@@ -361,6 +428,9 @@ function handleBlogUpload(req, res, next) {
 
         if (error instanceof UnsupportedImageError) {
             return renderBlogForm(req, res, 400, error.message);
+        }
+        if (error instanceof ImageStorageConfigurationError) {
+            return renderBlogForm(req, res, error.statusCode, error.publicMessage);
         }
 
         return next(error);
@@ -490,7 +560,6 @@ router.post(
     "/add-new",
     requireAuthentication,
     handleBlogUpload,
-    requirePersistentBlogUploadStorage,
     verifyBlogImages,
     validateBlogInput,
     async (req, res, next) => {
@@ -500,20 +569,31 @@ router.post(
 
         let blog;
         try {
+            await uploadBlogFilesToCloudinary(req, req.user._id);
+            const coverAsset = coverImage ? getImageAsset(req.user._id, coverImage) : null;
+            const additionalAssets = additionalImages.map((file) => getImageAsset(req.user._id, file));
             blog = await Blog.create({
                 body,
                 title,
                 category: req.body.category,
                 tags: req.body.tags,
                 createdBy: req.user._id,
-                coverImageURL: coverImage ? getImageURL(req.user._id, coverImage) : undefined,
-                additionalImages: additionalImages.map((file) => getImageURL(req.user._id, file)),
+                coverImageURL: coverAsset ? coverAsset.url : undefined,
+                coverImagePublicId: coverAsset && coverAsset.publicId ? coverAsset.publicId : undefined,
+                additionalImages: additionalAssets.map((asset) => asset.url),
+                additionalImagePublicIds: additionalAssets.map((asset) => asset.publicId),
             });
         } catch (error) {
             await cleanupNewUploads(req);
+            if (error instanceof CloudinaryOperationError || error instanceof ImageStorageConfigurationError) {
+                return renderBlogForm(req, res, error.statusCode, error.publicMessage);
+            }
             return next(error);
         }
 
+        if (req.uploadMode === "cloudinary") {
+            await cleanupStagedFiles(req);
+        }
         return res.redirect(`/blog/${blog._id}`);
     }
 );
@@ -524,28 +604,61 @@ router.post(
     requireAuthentication,
     loadOwnedBlog,
     handleBlogUpload,
-    requirePersistentBlogUploadStorage,
     verifyBlogImages,
     validateBlogInput,
     async (req, res, next) => {
-        const previousCoverImageURL = req.blog.coverImageURL;
+        const previousCoverAsset = {
+            url: req.blog.coverImageURL,
+            publicId: req.blog.coverImagePublicId,
+        };
         const previousAdditionalImages = Array.isArray(req.blog.additionalImages)
             ? req.blog.additionalImages
             : [];
+        const previousAdditionalImagePublicIds = Array.isArray(req.blog.additionalImagePublicIds)
+            ? req.blog.additionalImagePublicIds
+            : [];
+        const previousAdditionalAssets = previousAdditionalImages.map((url, index) => ({
+            url,
+            publicId: previousAdditionalImagePublicIds[index] || "",
+        }));
         const coverImage = (req.files && req.files.coverImage && req.files.coverImage[0]) || null;
         const additionalImages = (req.files && req.files.additionalImages) || [];
         const removedImages = req.removeAdditionalImages || [];
 
+        try {
+            await uploadBlogFilesToCloudinary(req, req.user._id);
+        } catch (error) {
+            await cleanupNewUploads(req);
+            if (error instanceof CloudinaryOperationError || error instanceof ImageStorageConfigurationError) {
+                return renderBlogForm(req, res, error.statusCode, error.publicMessage);
+            }
+            return next(error);
+        }
+
+        const newAdditionalAssets = additionalImages.map((file) => getImageAsset(req.user._id, file));
+        const keptAdditionalAssets = previousAdditionalAssets.filter((asset) => !removedImages.includes(asset.url));
         req.blog.title = req.body.title;
         req.blog.body = req.body.body;
         req.blog.category = req.body.category;
         req.blog.tags = req.body.tags;
         req.blog.additionalImages = [
-            ...previousAdditionalImages.filter((imageURL) => !removedImages.includes(imageURL)),
-            ...additionalImages.map((file) => getImageURL(req.user._id, file)),
+            ...keptAdditionalAssets.map((asset) => asset.url),
+            ...newAdditionalAssets.map((asset) => asset.url),
         ];
+        if (
+            previousAdditionalImagePublicIds.some(Boolean)
+            || removedImages.length > 0
+            || additionalImages.length > 0
+        ) {
+            req.blog.additionalImagePublicIds = [
+                ...keptAdditionalAssets.map((asset) => asset.publicId),
+                ...newAdditionalAssets.map((asset) => asset.publicId),
+            ];
+        }
         if (coverImage) {
-            req.blog.coverImageURL = getImageURL(req.user._id, coverImage);
+            const coverAsset = getImageAsset(req.user._id, coverImage);
+            req.blog.coverImageURL = coverAsset.url;
+            req.blog.coverImagePublicId = coverAsset.publicId || null;
         }
 
         try {
@@ -555,14 +668,19 @@ router.post(
             return next(error);
         }
 
-        const removedAssets = removedImages.concat(
-            coverImage && previousCoverImageURL !== req.blog.coverImageURL ? [previousCoverImageURL] : []
-        );
+        if (req.uploadMode === "cloudinary") {
+            await cleanupStagedFiles(req);
+        }
+
+        const removedAssets = previousAdditionalAssets.filter((asset) => removedImages.includes(asset.url));
+        if (coverImage && previousCoverAsset.url !== req.blog.coverImageURL) {
+            removedAssets.push(previousCoverAsset);
+        }
         if (removedAssets.length) {
             try {
                 await removeUploadedAssets(removedAssets);
             } catch (error) {
-                console.error("Blog updated, but one or more previous images could not be removed:", error);
+                console.error("Blog updated, but one or more previous images could not be removed:", error.name || "Error");
                 return res.status(500).render("error", {
                     statusCode: 500,
                     title: "Story updated",
@@ -604,12 +722,24 @@ router.post("/:id/delete", requireAuthentication, loadOwnedBlog, async (req, res
     }
 
     try {
+        const additionalImageURLs = Array.isArray(req.blog.additionalImages)
+            ? req.blog.additionalImages
+            : [];
+        const additionalImagePublicIds = Array.isArray(req.blog.additionalImagePublicIds)
+            ? req.blog.additionalImagePublicIds
+            : [];
         await removeUploadedAssets([
-            req.blog.coverImageURL,
-            ...(Array.isArray(req.blog.additionalImages) ? req.blog.additionalImages : []),
+            {
+                url: req.blog.coverImageURL,
+                publicId: req.blog.coverImagePublicId,
+            },
+            ...additionalImageURLs.map((url, index) => ({
+                url,
+                publicId: additionalImagePublicIds[index] || "",
+            })),
         ]);
     } catch (error) {
-        console.error("Blog deleted, but one or more images could not be removed:", error);
+        console.error("Blog deleted, but one or more images could not be removed:", error.name || "Error");
         return res.status(500).render("error", {
             statusCode: 500,
             title: "Story deleted",

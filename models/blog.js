@@ -14,7 +14,15 @@ const blogSchema = new Schema({
         type: String,
         required: false,
     },
+    coverImagePublicId: {
+        type: String,
+        required: false,
+    },
     additionalImages: {
+        type: [String],
+        default: [],
+    },
+    additionalImagePublicIds: {
         type: [String],
         default: [],
     },

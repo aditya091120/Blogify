@@ -25,6 +25,10 @@ const userSchema = new Schema({
         type: String,
         default: "/images/default.png",
     },
+    profileImagePublicId: {
+        type: String,
+        required: false,
+    },
     bio: {
         type: String,
         default: "",

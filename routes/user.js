@@ -23,6 +23,13 @@ const {
     findExistingUploadPath,
     getUploadPath,
 } = require("../services/upload-storage");
+const {
+    CloudinaryOperationError,
+    ImageStorageConfigurationError,
+    deleteImage: deleteCloudinaryImage,
+    getImageStorageMode,
+    uploadBuffer: uploadCloudinaryBuffer,
+} = require("../services/cloudinary-storage");
 
 const router = Router();
 const MAX_PROFILE_IMAGE_SIZE = 5 * 1024 * 1024;
@@ -88,15 +95,27 @@ function getOwnedProfileImagePath(imageURL, userId) {
         return null;
     }
 
-    const userDirectory = path.resolve(PROFILE_UPLOAD_DIRECTORY, String(userId));
-    const imagePath = getUploadPath(imageURL);
-    if (!imagePath || path.dirname(imagePath) !== userDirectory) {
-        return null;
+    const uploadDirectories = [...new Set([DEFAULT_UPLOADS_DIRECTORY, UPLOADS_DIRECTORY])];
+    for (const uploadDirectory of uploadDirectories) {
+        const userDirectory = path.resolve(uploadDirectory, "profiles", String(userId));
+        const imagePath = getUploadPath(imageURL, uploadDirectory);
+        if (imagePath && path.dirname(imagePath) === userDirectory) {
+            return imagePath;
+        }
     }
-    return imagePath;
+    return null;
 }
 
-async function removeOwnedProfileImage(imageURL, userId) {
+async function removeOwnedProfileImage(imageURL, publicId, userId) {
+    if (publicId) {
+        try {
+            await deleteCloudinaryImage(publicId);
+        } catch (error) {
+            console.error("Could not remove a replaced Cloudinary profile image:", error.name || "Error");
+        }
+        return;
+    }
+
     const imagePath = getOwnedProfileImagePath(imageURL, userId);
     if (!imagePath) {
         return;
@@ -109,7 +128,7 @@ async function removeOwnedProfileImage(imageURL, userId) {
         }
     } catch (error) {
         if (error.code !== "ENOENT") {
-            console.error("Could not remove a replaced profile image:", error);
+            console.error("Could not remove a replaced profile image:", error.name || "Error");
         }
     }
 }
@@ -151,21 +170,6 @@ function handleProfilePictureUpload(req, res, next) {
         }
         return next(error);
     });
-}
-
-function requirePersistentProfileUploadStorage(req, res, next) {
-    if (!req.file || process.env.NODE_ENV !== "production"
-        || UPLOADS_DIRECTORY !== DEFAULT_UPLOADS_DIRECTORY) {
-        return next();
-    }
-
-    return renderProfileEdit(
-        req,
-        res,
-        503,
-        "Profile picture uploads are paused until durable storage is configured.",
-        next
-    );
 }
 
 router.get("/profile", requireAuthentication, async (req, res, next) => {
@@ -245,7 +249,6 @@ router.post(
     "/profile/picture",
     requireAuthentication,
     handleProfilePictureUpload,
-    requirePersistentProfileUploadStorage,
     async (req, res, next) => {
         if (!req.file) {
             return renderProfileEdit(req, res, 400, "Choose a profile picture to upload.", next);
@@ -256,7 +259,18 @@ router.post(
             return renderProfileEdit(req, res, 400, "The selected file is not a valid JPG, PNG, or WEBP image.", next);
         }
 
+        let uploadMode;
+        try {
+            uploadMode = getImageStorageMode();
+        } catch (error) {
+            if (error instanceof ImageStorageConfigurationError) {
+                return renderProfileEdit(req, res, error.statusCode, error.publicMessage, next);
+            }
+            return next(error);
+        }
+
         let newImagePath;
+        let newCloudinaryAsset;
         let imageSaved = false;
         try {
             const user = await User.findById(req.user._id);
@@ -264,29 +278,48 @@ router.post(
                 return renderMissingAccount(res);
             }
 
-            const userDirectory = path.resolve(PROFILE_UPLOAD_DIRECTORY, String(user._id));
-            await fs.promises.mkdir(userDirectory, { recursive: true });
-            const filename = `${Date.now()}-${randomBytes(12).toString("hex")}.${imageType.extension}`;
-            newImagePath = path.resolve(userDirectory, filename);
-            await fs.promises.writeFile(newImagePath, req.file.buffer, { flag: "wx" });
-
             const previousImageURL = user.profileImageURL;
-            user.profileImageURL = `/uploads/profiles/${user._id}/${filename}`;
+            const previousImagePublicId = user.profileImagePublicId;
+            if (uploadMode === "cloudinary") {
+                newCloudinaryAsset = await uploadCloudinaryBuffer(req.file.buffer, {
+                    folder: `blogify/profiles/${user._id}`,
+                });
+                user.profileImageURL = newCloudinaryAsset.secureUrl;
+                user.profileImagePublicId = newCloudinaryAsset.publicId;
+            } else {
+                const userDirectory = path.resolve(PROFILE_UPLOAD_DIRECTORY, String(user._id));
+                await fs.promises.mkdir(userDirectory, { recursive: true });
+                const filename = `${Date.now()}-${randomBytes(12).toString("hex")}.${imageType.extension}`;
+                newImagePath = path.resolve(userDirectory, filename);
+                await fs.promises.writeFile(newImagePath, req.file.buffer, { flag: "wx" });
+                user.profileImageURL = `/uploads/profiles/${user._id}/${filename}`;
+                user.profileImagePublicId = null;
+            }
             await user.save();
             imageSaved = true;
 
-            await removeOwnedProfileImage(previousImageURL, user._id);
+            await removeOwnedProfileImage(previousImageURL, previousImagePublicId, user._id);
             refreshUserCookie(res, user);
             return res.redirect("/user/profile");
         } catch (error) {
+            if (newCloudinaryAsset && !imageSaved) {
+                try {
+                    await deleteCloudinaryImage(newCloudinaryAsset.publicId);
+                } catch (cleanupError) {
+                    console.error("Could not clean up an unassociated Cloudinary profile image:", cleanupError.name || "Error");
+                }
+            }
             if (newImagePath && !imageSaved) {
                 try {
                     await fs.promises.unlink(newImagePath);
                 } catch (cleanupError) {
                     if (cleanupError.code !== "ENOENT") {
-                        console.error("Could not clean up an unassociated profile image:", cleanupError);
+                        console.error("Could not clean up an unassociated profile image:", cleanupError.name || "Error");
                     }
                 }
+            }
+            if (error instanceof CloudinaryOperationError || error instanceof ImageStorageConfigurationError) {
+                return renderProfileEdit(req, res, error.statusCode, error.publicMessage, next);
             }
             return next(error);
         }
@@ -301,9 +334,11 @@ router.post("/profile/picture/remove", requireAuthentication, async (req, res, n
         }
 
         const previousImageURL = user.profileImageURL;
+        const previousImagePublicId = user.profileImagePublicId;
         user.profileImageURL = DEFAULT_PROFILE_IMAGE;
+        user.profileImagePublicId = null;
         await user.save();
-        await removeOwnedProfileImage(previousImageURL, user._id);
+        await removeOwnedProfileImage(previousImageURL, previousImagePublicId, user._id);
         refreshUserCookie(res, user);
         return res.redirect("/user/profile");
     } catch (error) {
