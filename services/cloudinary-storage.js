@@ -24,6 +24,68 @@ class CloudinaryOperationError extends Error {
     }
 }
 
+function redactDiagnosticText(value) {
+    if (typeof value !== "string") {
+        return null;
+    }
+
+    let message = value;
+    for (const key of [
+        "CLOUDINARY_API_KEY",
+        "CLOUDINARY_API_SECRET",
+        "JWT_SECRET",
+        "MONGODB_URI",
+    ]) {
+        const secret = process.env[key];
+        if (typeof secret === "string" && secret.length >= 4) {
+            message = message.split(secret).join("[REDACTED]");
+        }
+    }
+
+    return message
+        .replace(/cloudinary:\/\/[^@\s]+@/gi, "cloudinary://[REDACTED]@")
+        .replace(/\bBearer\s+[^\s,;]+/gi, "Bearer [REDACTED]")
+        .replace(/\beyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, "[REDACTED_TOKEN]")
+        .replace(/\b(api[_-]?key|api[_-]?secret|access[_-]?token|refresh[_-]?token|token|authorization|password)\s*([=:])\s*("[^"]*"|'[^']*'|[^\s,;]+)/gi, "$1$2[REDACTED]")
+        .replace(/data:[^\s,;]+;base64,[A-Za-z0-9+/=]+/gi, "[REDACTED_IMAGE_DATA]")
+        .replace(/[A-Za-z0-9+/=]{80,}/g, "[REDACTED_DATA]")
+        .slice(0, 512);
+}
+
+function getCloudinaryErrorDetails(error) {
+    const source = error && typeof error === "object" ? error : {};
+    const rawStatus = source.http_code !== undefined
+        ? source.http_code
+        : source.httpCode !== undefined
+            ? source.httpCode
+            : source.statusCode !== undefined
+                ? source.statusCode
+                : source.status !== undefined
+                    ? source.status
+                    : source.response && (source.response.statusCode || source.response.status);
+    const parsedStatus = Number(rawStatus);
+    const rawMessage = typeof error === "string" ? error : source.message;
+    const rawCode = source.code;
+
+    return {
+        name: redactDiagnosticText(source.name) || "Error",
+        httpStatusCode: Number.isInteger(parsedStatus) && parsedStatus >= 100 && parsedStatus <= 599
+            ? parsedStatus
+            : null,
+        message: redactDiagnosticText(rawMessage) || "No provider message was supplied.",
+        code: typeof rawCode === "string" || typeof rawCode === "number"
+            ? redactDiagnosticText(String(rawCode))
+            : null,
+    };
+}
+
+function logCloudinaryError(operation, error) {
+    console.error("Cloudinary operation failed:", {
+        operation,
+        ...getCloudinaryErrorDetails(error),
+    });
+}
+
 function getImageStorageMode() {
     const values = configurationKeys.map((key) => process.env[key]);
     const configuredCount = values.filter((value) => typeof value === "string" && value.trim()).length;
@@ -56,6 +118,7 @@ function getConfiguredClient() {
             secure: true,
         });
     } catch (error) {
+        logCloudinaryError("configure", error);
         throw new CloudinaryOperationError();
     }
     return cloudinary;
@@ -90,6 +153,7 @@ async function uploadFile(filePath, options = {}) {
         if (error instanceof ImageStorageConfigurationError) {
             throw error;
         }
+        logCloudinaryError("upload", error);
         throw new CloudinaryOperationError();
     }
 }
@@ -98,24 +162,38 @@ function uploadBuffer(buffer, options = {}) {
     const client = getConfiguredClient();
 
     return new Promise((resolve, reject) => {
+        let failureLogged = false;
+        const logFailureOnce = (error) => {
+            if (!failureLogged) {
+                failureLogged = true;
+                logCloudinaryError("upload_stream", error);
+            }
+        };
+
         try {
             const stream = client.uploader.upload_stream({
                 ...options,
                 resource_type: "image",
             }, (error, result) => {
                 if (error) {
+                    logFailureOnce(error);
                     return reject(new CloudinaryOperationError());
                 }
                 try {
                     return resolve(validateUploadResult(result));
                 } catch (validationError) {
+                    logFailureOnce(validationError);
                     return reject(validationError);
                 }
             });
 
-            stream.on("error", () => reject(new CloudinaryOperationError()));
+            stream.on("error", (error) => {
+                logFailureOnce(error);
+                reject(new CloudinaryOperationError());
+            });
             stream.end(buffer);
         } catch (error) {
+            logFailureOnce(error);
             reject(new CloudinaryOperationError());
         }
     });
@@ -139,6 +217,7 @@ async function deleteImage(publicId) {
         if (error instanceof ImageStorageConfigurationError) {
             throw error;
         }
+        logCloudinaryError("delete", error);
         throw new CloudinaryOperationError();
     }
 }

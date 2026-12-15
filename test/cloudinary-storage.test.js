@@ -57,6 +57,7 @@ test("image storage selects Cloudinary when configured and local storage only in
         assert.throws(getImageStorageMode, ImageStorageConfigurationError);
 
         configureTestCloudinary();
+        process.env.NODE_ENV = "production";
         assert.equal(getImageStorageMode(), "cloudinary");
         assert.equal(isCloudinaryConfigured(), true);
     } finally {
@@ -134,7 +135,9 @@ test("Cloudinary uploads, buffer streams, and deletion use sanitized SDK operati
 test("Cloudinary stream failures reject with a sanitized operation error", async () => {
     const previousEnvironment = saveEnvironment();
     const originalUploadStream = cloudinary.uploader.upload_stream;
+    const originalConsoleError = console.error;
     const previousNodeEnv = process.env.NODE_ENV;
+    const diagnosticLogs = [];
     try {
         process.env.NODE_ENV = "test";
         configureTestCloudinary();
@@ -146,41 +149,87 @@ test("Cloudinary stream failures reject with a sanitized operation error", async
                     done();
                 },
             });
-            stream.on("finish", () => callback(new Error("private provider response")));
+            const providerError = new Error("Cloudinary stream rejected this upload.");
+            providerError.name = "CloudinaryStreamError";
+            providerError.http_code = 429;
+            providerError.code = "rate_limited";
+            stream.on("finish", () => callback(providerError));
             return stream;
         };
+        console.error = (...args) => diagnosticLogs.push(args);
 
         await assert.rejects(uploadBuffer(Buffer.from("validated image")), (error) => {
             assert.ok(error instanceof CloudinaryOperationError);
-            assert.doesNotMatch(error.message, /private provider response/);
+            assert.equal(error.statusCode, 502);
             return true;
         });
+        assert.equal(diagnosticLogs.length, 1);
+        assert.equal(diagnosticLogs[0][1].operation, "upload_stream");
+        assert.equal(diagnosticLogs[0][1].name, "CloudinaryStreamError");
+        assert.equal(diagnosticLogs[0][1].httpStatusCode, 429);
+        assert.equal(diagnosticLogs[0][1].message, "Cloudinary stream rejected this upload.");
+        assert.equal(diagnosticLogs[0][1].code, "rate_limited");
     } finally {
         cloudinary.uploader.upload_stream = originalUploadStream;
+        console.error = originalConsoleError;
         restoreEnvironment(previousEnvironment);
         if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
         else process.env.NODE_ENV = previousNodeEnv;
     }
 });
 
-test("Cloudinary provider errors do not expose SDK error details", async () => {
+test("Cloudinary diagnostics preserve safe provider details and redact credentials and tokens", async () => {
     const previousEnvironment = saveEnvironment();
     const originalUpload = cloudinary.uploader.upload;
+    const originalConsoleError = console.error;
     const previousNodeEnv = process.env.NODE_ENV;
+    const diagnosticLogs = [];
+    const token = "eyJhbGciOiJIUzI1NiJ9.eyJ1c2VyIjoidGVzdCJ9.signature123";
     try {
         process.env.NODE_ENV = "test";
         configureTestCloudinary();
+        const providerError = new Error([
+            `Invalid api_key=${process.env.CLOUDINARY_API_KEY}`,
+            `api_secret=${process.env.CLOUDINARY_API_SECRET}`,
+            "Bearer bearer-token-value",
+            `token=${token}`,
+            `payload=data:image/png;base64,${"A".repeat(100)}`,
+        ].join("; "));
+        providerError.name = "CloudinaryApiError";
+        providerError.http_code = 401;
+        providerError.code = "invalid_credentials";
         cloudinary.uploader.upload = async () => {
-            throw new Error("private provider response");
+            throw providerError;
         };
+        console.error = (...args) => diagnosticLogs.push(args);
 
         await assert.rejects(uploadFile("staged-image.png"), (error) => {
             assert.ok(error instanceof CloudinaryOperationError);
-            assert.doesNotMatch(error.message, /private provider response/);
+            assert.equal(error.statusCode, 502);
+            assert.doesNotMatch(error.message, /api_key|api_secret|bearer-token-value/i);
             return true;
         });
+
+        assert.equal(diagnosticLogs.length, 1);
+        assert.equal(diagnosticLogs[0][0], "Cloudinary operation failed:");
+        const details = diagnosticLogs[0][1];
+        assert.equal(details.operation, "upload");
+        assert.equal(details.name, "CloudinaryApiError");
+        assert.equal(details.httpStatusCode, 401);
+        assert.equal(details.code, "invalid_credentials");
+        assert.match(details.message, /Invalid/);
+        for (const sensitiveValue of [
+            process.env.CLOUDINARY_API_KEY,
+            process.env.CLOUDINARY_API_SECRET,
+            "bearer-token-value",
+            token,
+            "A".repeat(100),
+        ]) {
+            assert.doesNotMatch(details.message, new RegExp(sensitiveValue.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+        }
     } finally {
         cloudinary.uploader.upload = originalUpload;
+        console.error = originalConsoleError;
         restoreEnvironment(previousEnvironment);
         if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
         else process.env.NODE_ENV = previousNodeEnv;
