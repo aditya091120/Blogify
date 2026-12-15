@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <%- include('./partials/head') %>
+    <title>About Blogify</title>
+</head>
+<body>
+    <%- include('./partials/nav') %>
+
+    <main class="static-page container">
+        <header class="static-hero">
+            <p class="eyebrow"><span class="eyebrow-dot"></span> About Blogify</p>
+            <h1>Ideas are better when they’re shared.</h1>
+            <p class="static-lead">Blogify is a welcoming home for people who want to write clearly, learn openly, and exchange useful ideas.</p>
+        </header>
+
+        <section class="static-card-grid" aria-label="What Blogify offers">
+            <article class="static-card">
+                <span class="static-card-mark" aria-hidden="true">01</span>
+                <h2>Share what you know</h2>
+                <p>Publish stories, add images, and shape a profile that helps readers discover the person behind the work.</p>
+            </article>
+            <article class="static-card">
+                <span class="static-card-mark" aria-hidden="true">02</span>
+                <h2>Find your next idea</h2>
+                <p>Explore community writing by topic, author, and tag. Save stories and join the conversation with comments.</p>
+            </article>
+            <article class="static-card">
+                <span class="static-card-mark" aria-hidden="true">03</span>
+                <h2>Read and learn</h2>
+                <p>Use the optional AI assistant and article learning tools to brainstorm, review key points, and explore a subject further.</p>
+            </article>
+        </section>
+
+        <section class="static-closing">
+            <p class="eyebrow">A note from the team</p>
+            <h2>Built for curious readers and generous writers.</h2>
+            <p>Blogify brings publishing, discovery, and learning into one thoughtful space. We’re here to make it easier to turn experience into stories that help someone else.</p>
+            <a class="btn btn-brand" href="/user/signup">Join the community <span aria-hidden="true">→</span></a>
+        </section>
+    </main>
+
+    <%- include('./partials/footer') %>
+    <%- include('./partials/scripts') %>
+</body>
+</html>

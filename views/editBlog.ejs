@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <%- include('./partials/head') %>
+    <title>Edit Story — Blogify</title>
+</head>
+<body>
+    <%- include('./partials/nav') %>
+
+    <main class="editor-page container">
+        <div class="editor-intro">
+            <p class="eyebrow"><span class="eyebrow-dot"></span> Make it yours</p>
+            <h1>Edit Your Story</h1>
+            <p>Refine your title and words, or replace the cover. Your current image stays until you choose another.</p>
+        </div>
+
+        <form class="editor-form" action="/blog/<%= blog._id %>/edit" method="POST" enctype="multipart/form-data">
+            <% if (locals.error) { %>
+                <div class="alert alert-danger" role="alert"><%= locals.error %></div>
+            <% } %>
+
+            <div class="mb-4">
+                <label class="form-label" for="coverImage">Cover image <span class="optional-label">Optional</span></label>
+                <div class="upload-control">
+                    <input
+                        type="file"
+                        class="visually-hidden"
+                        id="coverImage"
+                        name="coverImage"
+                        accept="image/jpeg,image/png,image/webp"
+                        aria-describedby="cover-image-help"
+                    >
+                    <label class="upload-area" for="coverImage">
+                        <img
+                            id="cover-preview"
+                            class="upload-preview"
+                            src="<%= blog.coverImageURL || '/images/default.png' %>"
+                            alt="Current cover image preview"
+                        >
+                        <span class="upload-copy">
+                            <strong data-upload-name>Choose a replacement cover</strong>
+                            <span>The current cover stays unless you select a replacement. JPEG, PNG or WebP up to 5 MB.</span>
+                        </span>
+                        <span class="upload-action" aria-hidden="true">Browse files</span>
+                    </label>
+                    <span class="visually-hidden" id="cover-image-help">Select a replacement cover image.</span>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label" for="title">Story title</label>
+                <input
+                    type="text"
+                    class="form-control form-control-lg story-title-input"
+                    id="title"
+                    name="title"
+                    value="<%= locals.formData && typeof locals.formData.title === 'string' ? locals.formData.title : blog.title %>"
+                    placeholder="A clear, memorable title"
+                    minlength="3"
+                    maxlength="160"
+                    required
+                >
+            </div>
+
+            <div class="story-taxonomy-fields mb-4">
+                <div>
+                    <label class="form-label" for="category">Category <span class="optional-label">Optional</span></label>
+                    <input class="form-control" type="text" id="category" name="category" maxlength="60" value="<%= locals.formData && typeof locals.formData.category === 'string' ? locals.formData.category : (blog.category || '') %>" placeholder="For example, JavaScript">
+                </div>
+                <div>
+                    <label class="form-label" for="tags">Tags <span class="optional-label">Optional · up to 10, comma-separated</span></label>
+                    <input
+                        class="form-control"
+                        type="text"
+                        id="tags"
+                        name="tags"
+                        maxlength="400"
+                        value="<%= locals.formData && typeof locals.formData.tags === 'string' ? locals.formData.tags : (Array.isArray(blog.tags) ? blog.tags.join(', ') : '') %>"
+                        placeholder="node.js, tutorials, web development"
+                    >
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label" for="body">Your story</label>
+                <textarea
+                    class="form-control editor-textarea"
+                    id="body"
+                    name="body"
+                    rows="14"
+                    placeholder="Your story..."
+                    minlength="20"
+                    maxlength="50000"
+                    required
+                ><%= locals.formData && typeof locals.formData.body === 'string' ? locals.formData.body : blog.body %></textarea>
+            </div>
+
+            <section
+                class="additional-image-uploader mb-4"
+                data-gallery-upload
+                data-existing-count="<%= Array.isArray(blog.additionalImages) ? blog.additionalImages.length : 0 %>"
+            >
+                <div class="image-uploader-heading">
+                    <label class="form-label" for="additionalImages">Images inside your story <span class="optional-label">Up to 10 · 5 MB each</span></label>
+                    <span class="image-count" data-image-count>0 / 10 images</span>
+                </div>
+                <% if (Array.isArray(blog.additionalImages) && blog.additionalImages.length) { %>
+                    <div class="existing-image-grid" data-existing-image-list>
+                        <% blog.additionalImages.forEach((imageURL, index) => { %>
+                            <div class="existing-image-card" data-existing-image-card>
+                                <img src="<%= imageURL %>" alt="Story image <%= index + 1 %>" loading="lazy">
+                                <label class="existing-image-remove">
+                                    <input
+                                        class="form-check-input"
+                                        type="checkbox"
+                                        name="removeAdditionalImages"
+                                        value="<%= imageURL %>"
+                                        aria-label="Remove story image <%= index + 1 %>"
+                                    >
+                                    <span>Remove</span>
+                                </label>
+                                <span class="existing-image-status">Keep image</span>
+                            </div>
+                        <% }) %>
+                    </div>
+                    <p class="existing-images-help">Select the remove control on any image you want to delete when you save.</p>
+                <% } else { %>
+                    <p class="existing-images-help" data-no-existing-images>No additional images have been added to this story yet.</p>
+                <% } %>
+                <input
+                    type="file"
+                    class="visually-hidden"
+                    id="additionalImages"
+                    name="additionalImages"
+                    accept=".jpg,.jpeg,image/jpeg,image/png,image/webp"
+                    multiple
+                    aria-describedby="additional-images-help additional-images-feedback"
+                >
+                <div class="image-dropzone" data-image-dropzone tabindex="0" role="button" aria-label="Select or drop images for this story">
+                    <span class="dropzone-icon" aria-hidden="true">▧</span>
+                    <strong>Drop images here</strong>
+                    <span id="additional-images-help">JPG, JPEG, PNG or WebP · 5 MB maximum per image</span>
+                    <button class="btn btn-brand-outline btn-sm" type="button" data-image-picker>Select images</button>
+                </div>
+                <p class="image-upload-feedback" data-image-feedback id="additional-images-feedback" role="status" aria-live="polite" hidden></p>
+                <div class="image-preview-grid" data-image-preview-list aria-live="polite"></div>
+            </div>
+
+            <div class="editor-actions">
+                <a class="btn btn-brand-outline" href="/blog/<%= blog._id %>">Cancel</a>
+                <button type="submit" class="btn btn-brand btn-lg">Save Changes <span aria-hidden="true">→</span></button>
+            </div>
+        </form>
+    </main>
+
+    <%- include('./partials/footer') %>
+    <%- include('./partials/scripts') %>
+</body>
+</html>

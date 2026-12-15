@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <%- include('./partials/head') %>
+    <title>Privacy Policy — Blogify</title>
+</head>
+<body>
+    <%- include('./partials/nav') %>
+
+    <main class="static-page container privacy-page">
+        <header class="static-hero">
+            <p class="eyebrow"><span class="eyebrow-dot"></span> Privacy</p>
+            <h1>Your writing is yours. Here’s how Blogify handles it.</h1>
+            <p class="static-lead">This notice describes the information the current Blogify application processes and the controls available to you.</p>
+        </header>
+
+        <div class="privacy-content">
+            <section>
+                <h2>Account information</h2>
+                <p>When you register, Blogify stores your name, email address, and a password hash in the MongoDB database configured for the application. Passwords are not stored in plain text. Your profile bio and profile-picture reference are also stored with your account. The application does not currently provide self-service account deletion.</p>
+            </section>
+            <section>
+                <h2>Stories and community activity</h2>
+                <p>Stories published through Blogify, their images, and comments are visible to other visitors. The application also stores likes, bookmarks, story-view counts, and signed-in learning activity. Deleting a story removes its comments and associated uploaded image files, but related engagement, learning-history, and cached learning-guide records may remain.</p>
+            </section>
+            <section>
+                <h2>Cookies and browser storage</h2>
+                <p>After sign-in, Blogify sets an HTTP-only JWT authentication cookie that expires after up to 90 days. It also uses an HTTP-only visitor cookie, lasting up to one year, to avoid counting repeated story views, and a guest-chat cookie lasting up to four hours. These cookies use SameSite=Lax and the Secure attribute in production. Your color-theme choice is saved in browser local storage.</p>
+            </section>
+            <section>
+                <h2>AI features and learning history</h2>
+                <p>If you use AI chat, your message and the conversation context needed to answer it are sent to Groq, Blogify’s configured AI provider. Signed-in chat history is stored in MongoDB, keeps up to the latest 20 messages, and can be cleared through the chat. Guest chat history is held in server memory, is not persisted to MongoDB, and expires after inactivity or a server restart.</p>
+                <p>When you generate a learning guide, the selected article’s title, text, category, and tags are sent to Groq. The generated guide, including its quiz, is cached in MongoDB by article content version. For signed-in users, Blogify stores study history and quiz scores; up to 20 attempts are retained per article content version. The history page displays up to 50 entries. Guest quiz attempts are not added to account history.</p>
+                <p>The application does not set an automatic expiry period for cached guides or learning-history records. It also does not configure or control any provider-side retention by Groq. Consult Groq’s current privacy and service terms for its handling of data sent to its API.</p>
+            </section>
+            <section>
+                <h2>Storage, providers, and contact</h2>
+                <p>Account, story, comment, chat, and learning records are stored in the MongoDB instance configured for the deployment. Images are stored in the configured upload directory. The specific MongoDB and file-storage host depends on the deployment configuration and is not identified by the application code. A local filesystem may not persist on a hosting provider unless durable storage is configured.</p>
+                <p>The contact form currently has no email or other delivery service connected: valid submissions are not sent or saved. Blogify does not currently define a general retention period for account, story, comment, or engagement records, and it does not provide self-service account deletion.</p>
+            </section>
+            <section>
+                <h2>Questions and changes</h2>
+                <p>Blogify does not currently offer a working contact-delivery channel through this site. This notice should be updated when a hosting or storage provider is selected, when data practices change, or when a contact-delivery service is configured.</p>
+            </section>
+        </div>
+    </main>
+
+    <%- include('./partials/footer') %>
+    <%- include('./partials/scripts') %>
+</body>
+</html>

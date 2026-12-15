@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <%- include('./partials/head') %>
+    <title>Create Your Story — Blogify</title>
+</head>
+<body>
+    <%- include('./partials/nav') %>
+
+    <main class="editor-page container">
+        <div class="editor-intro">
+            <p class="eyebrow"><span class="eyebrow-dot"></span> Your voice, your space</p>
+            <h1>Create Your Story</h1>
+            <p>Give your idea room to grow. Shape your story and share it with curious minds.</p>
+        </div>
+
+        <form class="editor-form" action="/blog/add-new" method="POST" enctype="multipart/form-data">
+            <% if (locals.error) { %>
+                <div class="alert alert-danger" role="alert"><%= locals.error %></div>
+            <% } %>
+
+            <div class="mb-4">
+                <label class="form-label" for="coverImage">Cover image <span class="optional-label">Optional · 5 MB max</span></label>
+                <div class="upload-control">
+                    <input
+                        type="file"
+                        class="visually-hidden"
+                        id="coverImage"
+                        name="coverImage"
+                        accept="image/jpeg,image/png,image/webp"
+                        aria-describedby="cover-image-help"
+                    >
+                    <label class="upload-area" for="coverImage">
+                        <img id="cover-preview" class="upload-preview" src="/images/default.png" alt="Cover image preview">
+                        <span class="upload-copy">
+                            <strong data-upload-name>Choose a cover image</strong>
+                            <span>JPEG, PNG or WebP. A wide image works best.</span>
+                        </span>
+                        <span class="upload-action" aria-hidden="true">Browse files</span>
+                    </label>
+                    <span class="visually-hidden" id="cover-image-help">Select an image file to preview it before publishing.</span>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label" for="title">Story title</label>
+                <input
+                    type="text"
+                    class="form-control form-control-lg story-title-input"
+                    id="title"
+                    name="title"
+                    value="<%= locals.formData && typeof locals.formData.title === 'string' ? locals.formData.title : '' %>"
+                    placeholder="A clear, memorable title"
+                    minlength="3"
+                    maxlength="160"
+                    required
+                >
+            </div>
+
+            <div class="story-taxonomy-fields mb-4">
+                <div>
+                    <label class="form-label" for="category">Category <span class="optional-label">Optional</span></label>
+                    <input class="form-control" type="text" id="category" name="category" maxlength="60" value="<%= locals.formData && typeof locals.formData.category === 'string' ? locals.formData.category : '' %>" placeholder="For example, JavaScript">
+                </div>
+                <div>
+                    <label class="form-label" for="tags">Tags <span class="optional-label">Optional · up to 10, comma-separated</span></label>
+                    <input class="form-control" type="text" id="tags" name="tags" maxlength="400" value="<%= locals.formData && typeof locals.formData.tags === 'string' ? locals.formData.tags : '' %>" placeholder="node.js, tutorials, web development">
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label" for="body">Your story</label>
+                <textarea
+                    class="form-control editor-textarea"
+                    id="body"
+                    name="body"
+                    rows="14"
+                    placeholder="Start with the idea that stayed with you..."
+                    minlength="20"
+                    maxlength="50000"
+                    required
+                ><%= locals.formData && typeof locals.formData.body === 'string' ? locals.formData.body : '' %></textarea>
+            </div>
+
+            <section class="additional-image-uploader mb-4" data-gallery-upload data-existing-count="0">
+                <div class="image-uploader-heading">
+                    <label class="form-label" for="additionalImages">Images inside your story <span class="optional-label">Up to 10 · 5 MB each</span></label>
+                    <span class="image-count" data-image-count>0 / 10 images</span>
+                </div>
+                <input
+                    type="file"
+                    class="visually-hidden"
+                    id="additionalImages"
+                    name="additionalImages"
+                    accept=".jpg,.jpeg,image/jpeg,image/png,image/webp"
+                    multiple
+                    aria-describedby="additional-images-help additional-images-feedback"
+                >
+                <div class="image-dropzone" data-image-dropzone tabindex="0" role="button" aria-label="Select or drop up to 10 images">
+                    <span class="dropzone-icon" aria-hidden="true">▧</span>
+                    <strong>Drop images here</strong>
+                    <span id="additional-images-help">JPG, JPEG, PNG or WebP · 5 MB maximum per image</span>
+                    <button class="btn btn-brand-outline btn-sm" type="button" data-image-picker>Select images</button>
+                </div>
+                <p class="image-upload-feedback" data-image-feedback id="additional-images-feedback" role="status" aria-live="polite" hidden></p>
+                <div class="image-preview-grid" data-image-preview-list aria-live="polite"></div>
+            </div>
+
+            <div class="editor-actions">
+                <p>Your story will be published for the Blogify community.</p>
+                <button type="submit" class="btn btn-brand btn-lg"><span aria-hidden="true">↗</span> Publish story</button>
+            </div>
+        </form>
+    </main>
+
+    <%- include('./partials/footer') %>
+    <%- include('./partials/scripts') %>
+</body>
+</html>

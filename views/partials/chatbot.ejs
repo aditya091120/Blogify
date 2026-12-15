@@ -1,0 +1,62 @@
+<div class="chatbot-widget" data-chatbot>
+    <button class="chatbot-launcher" type="button" aria-label="Open Blogify AI Assistant" aria-expanded="false" aria-controls="blogify-chat-panel" data-chat-open>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5a7.5 7.5 0 1 1 17-3Z"></path>
+            <path d="M8 11h.01M12 11h.01M16 11h.01"></path>
+        </svg>
+        <span>Ask Blogify AI</span>
+    </button>
+
+    <section class="chatbot-panel" id="blogify-chat-panel" aria-label="Blogify AI Assistant" hidden data-chat-panel>
+        <header class="chatbot-header">
+            <div class="chatbot-identity">
+                <span class="chatbot-avatar" aria-hidden="true">B</span>
+                <div>
+                    <strong>Blogify AI</strong>
+                    <span>Writing and reading assistant</span>
+                </div>
+            </div>
+            <div class="chatbot-controls">
+                <button class="chatbot-icon-button" type="button" aria-label="Clear chat" title="Clear chat" data-chat-clear>
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"></path>
+                    </svg>
+                </button>
+                <button class="chatbot-icon-button" type="button" aria-label="Minimize chat" title="Minimize" data-chat-minimize>
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path d="M5 12h14"></path>
+                    </svg>
+                </button>
+                <button class="chatbot-icon-button" type="button" aria-label="Close chat" title="Close" data-chat-close>
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path d="m6 6 12 12M18 6 6 18"></path>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <div class="chatbot-messages" data-chat-messages aria-live="polite" aria-relevant="additions text" aria-busy="false">
+            <div class="chatbot-welcome" data-chat-welcome>
+                <strong>Welcome to Blogify AI</strong>
+                <p>Ask me about writing, finding a story, or getting more from Blogify.</p>
+                <div class="chatbot-suggestions" aria-label="Suggested questions">
+                    <button type="button" data-chat-prompt="Give me three fresh ideas for a blog post about technology.">Suggest a blog idea</button>
+                    <button type="button" data-chat-prompt="How can I make my writing clearer and more engaging?">Improve my writing</button>
+                    <button type="button" data-chat-prompt="Recommend blogs about travel.">Find a story to read</button>
+                </div>
+            </div>
+        </div>
+
+        <form class="chatbot-compose" data-chat-form>
+            <label class="visually-hidden" for="blogify-chat-input">Message Blogify AI</label>
+            <textarea id="blogify-chat-input" rows="1" maxlength="2000" placeholder="Ask a question..." data-chat-input></textarea>
+            <button type="submit" aria-label="Send message" title="Send message" data-chat-send>
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d="m4 12 16-8-5.5 16-3.2-6.8L4 12Z"></path>
+                    <path d="m11.3 13.2 4.2-4.1"></path>
+                </svg>
+            </button>
+        </form>
+        <p class="chatbot-footnote" data-chat-status>AI replies may be inaccurate. Please verify important information.</p>
+    </section>
+</div>

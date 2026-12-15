@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <%- include('./partials/head') %>
+    <title>Contact Blogify</title>
+</head>
+<body>
+    <%- include('./partials/nav') %>
+
+    <main class="static-page container contact-page">
+        <header class="static-hero">
+            <p class="eyebrow"><span class="eyebrow-dot"></span> Contact</p>
+            <h1>We’d like to hear from you.</h1>
+            <p class="static-lead">Send a question or share feedback about your Blogify experience.</p>
+        </header>
+
+        <section class="contact-form-card" aria-labelledby="contact-form-heading">
+            <h2 id="contact-form-heading">Write to Blogify</h2>
+            <% if (locals.error) { %>
+                <div class="alert alert-danger" role="alert"><%= locals.error %></div>
+            <% } %>
+            <% if (locals.notice) { %>
+                <div class="alert alert-warning" role="status"><%= locals.notice %></div>
+            <% } %>
+            <form action="/contact" method="POST">
+                <div class="mb-3">
+                    <label class="form-label" for="contact-name">Your name</label>
+                    <input
+                        class="form-control"
+                        id="contact-name"
+                        name="name"
+                        type="text"
+                        value="<%= formData && typeof formData.name === 'string' ? formData.name : '' %>"
+                        minlength="2"
+                        maxlength="80"
+                        autocomplete="name"
+                        required
+                    >
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="contact-email">Email address</label>
+                    <input
+                        class="form-control"
+                        id="contact-email"
+                        name="email"
+                        type="email"
+                        value="<%= formData && typeof formData.email === 'string' ? formData.email : '' %>"
+                        maxlength="254"
+                        autocomplete="email"
+                        required
+                    >
+                </div>
+                <div class="mb-4">
+                    <label class="form-label" for="contact-message">Message</label>
+                    <textarea
+                        class="form-control"
+                        id="contact-message"
+                        name="message"
+                        rows="6"
+                        minlength="10"
+                        maxlength="5000"
+                        required
+                    ><%= formData && typeof formData.message === 'string' ? formData.message : '' %></textarea>
+                </div>
+                <button class="btn btn-brand" type="submit">Validate message</button>
+                <p class="contact-delivery-note">The form is not connected to a delivery service yet. A valid submission will not be sent or stored.</p>
+            </form>
+        </section>
+    </main>
+
+    <%- include('./partials/footer') %>
+    <%- include('./partials/scripts') %>
+</body>
+</html>

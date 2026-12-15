@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <%- include('./partials/head') %>
+    <title>Edit profile — Blogify</title>
+</head>
+<body>
+    <%- include('./partials/nav') %>
+
+    <main class="profile-edit-page container">
+        <header class="profile-edit-intro">
+            <a class="back-link" href="/user/profile"><span aria-hidden="true">←</span> My profile</a>
+            <p class="eyebrow"><span class="eyebrow-dot"></span> Your account</p>
+            <h1>Edit your profile</h1>
+            <p>Update your author details and profile picture.</p>
+        </header>
+
+        <section class="profile-edit-card" id="profile-picture" aria-labelledby="picture-heading">
+            <div class="profile-card-heading">
+                <div>
+                    <h2 id="picture-heading">Profile picture</h2>
+                    <p>Use a JPG, PNG, or WEBP image up to 5 MB.</p>
+                </div>
+            </div>
+            <div class="profile-picture-settings">
+                <img
+                    class="profile-picture profile-picture-preview"
+                    src="<%= profileUser.profileImageURL || '/images/default.png' %>"
+                    alt="Profile picture preview"
+                    data-profile-preview
+                >
+                <div class="profile-picture-actions">
+                    <form action="/user/profile/picture" method="POST" enctype="multipart/form-data" data-profile-picture-form>
+                        <input
+                            class="visually-hidden"
+                            id="profile-picture-input"
+                            type="file"
+                            name="profilePicture"
+                            accept="image/jpeg,image/png,image/webp"
+                            data-profile-picture-input
+                        >
+                        <label class="btn btn-brand-outline" for="profile-picture-input">Change picture</label>
+                        <span class="profile-file-name" data-profile-file-name>No new image selected</span>
+                        <p class="profile-upload-feedback" data-profile-upload-feedback role="status" aria-live="polite"></p>
+                        <button class="btn btn-brand" type="submit">Upload picture</button>
+                    </form>
+                    <% if (profileUser.profileImageURL && profileUser.profileImageURL !== '/images/default.png') { %>
+                        <form action="/user/profile/picture/remove" method="POST">
+                            <button class="btn btn-danger-outline" type="submit">Remove picture</button>
+                        </form>
+                    <% } %>
+                </div>
+            </div>
+        </section>
+
+        <section class="profile-edit-card" id="profile-details" aria-labelledby="details-heading">
+            <div class="profile-card-heading">
+                <div>
+                    <h2 id="details-heading">Profile details</h2>
+                    <p>Your name and bio appear on your author profile.</p>
+                </div>
+            </div>
+            <form class="profile-details-form" action="/user/profile" method="POST">
+                <div>
+                    <label class="form-label" for="profile-full-name">Full name</label>
+                    <input
+                        class="form-control"
+                        id="profile-full-name"
+                        name="fullName"
+                        type="text"
+                        value="<%= profileUser.fullName %>"
+                        minlength="2"
+                        maxlength="80"
+                        autocomplete="name"
+                        required
+                    >
+                </div>
+                <div>
+                    <label class="form-label" for="profile-email">Email address</label>
+                    <input class="form-control" id="profile-email" type="email" value="<%= profileUser.email %>" readonly>
+                    <p class="profile-field-hint">Email address cannot be changed here.</p>
+                </div>
+                <div>
+                    <label class="form-label" for="profile-bio">Short bio</label>
+                    <textarea
+                        class="form-control"
+                        id="profile-bio"
+                        name="bio"
+                        rows="5"
+                        maxlength="500"
+                        placeholder="Tell readers a little about yourself"
+                    ><%= profileUser.bio || '' %></textarea>
+                    <p class="profile-field-hint">Up to 500 characters.</p>
+                </div>
+                <div class="profile-details-actions">
+                    <a class="btn btn-brand-outline" href="/user/profile">Cancel</a>
+                    <button class="btn btn-brand" type="submit">Save changes</button>
+                </div>
+            </form>
+        </section>
+    </main>
+
+    <%- include('./partials/footer') %>
+    <%- include('./partials/scripts') %>
+</body>
+</html>

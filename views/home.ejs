@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <%- include('./partials/head') %>
+    <title>Blogify — Ideas worth sharing</title>
+</head>
+<body>
+    <%- include('./partials/nav') %>
+
+    <main>
+        <section class="home-hero">
+            <div class="container home-hero-inner">
+                <div class="hero-copy">
+                    <p class="eyebrow"><span class="eyebrow-dot"></span> A publication for curious developers</p>
+                    <h1>Build better.<br><span>Think deeper.</span></h1>
+                    <p class="hero-description">A thoughtful space for ideas, practical lessons, and stories from the people building what comes next.</p>
+                    <% if (locals.user) { %>
+                        <a class="btn btn-brand btn-lg" href="/blog/add-new">Write your first draft <span aria-hidden="true">→</span></a>
+                    <% } else { %>
+                        <a class="btn btn-brand btn-lg" href="/user/signup">Join the conversation <span aria-hidden="true">→</span></a>
+                    <% } %>
+                    <form class="story-search-filter" role="search" aria-label="Search and filter stories" action="/" method="GET">
+                        <label class="visually-hidden" for="story-search">Search stories</label>
+                        <input id="story-search" type="search" name="q" value="<%= filters.search %>" placeholder="Search titles, content or tags">
+                        <label class="visually-hidden" for="story-author">Search by author</label>
+                        <input id="story-author" type="search" name="author" value="<%= filters.author %>" placeholder="Author name">
+                        <label class="visually-hidden" for="story-category">Filter by category</label>
+                        <select id="story-category" name="category">
+                            <option value="">All categories</option>
+                            <% categories.forEach(category => { %>
+                                <option value="<%= category %>" <%= filters.category === category ? 'selected' : '' %>><%= category %></option>
+                            <% }) %>
+                        </select>
+                        <label class="visually-hidden" for="story-tag">Filter by tag</label>
+                        <select id="story-tag" name="tag">
+                            <option value="">All tags</option>
+                            <% tags.forEach(tag => { %>
+                                <option value="<%= tag %>" <%= filters.tag === tag ? 'selected' : '' %>><%= tag %></option>
+                            <% }) %>
+                        </select>
+                        <label class="visually-hidden" for="story-sort">Sort stories</label>
+                        <select id="story-sort" name="sort">
+                            <option value="newest" <%= filters.sort === 'newest' ? 'selected' : '' %>>Newest</option>
+                            <option value="oldest" <%= filters.sort === 'oldest' ? 'selected' : '' %>>Oldest</option>
+                            <option value="popular" <%= filters.sort === 'popular' ? 'selected' : '' %>>Most popular</option>
+                        </select>
+                        <button class="btn btn-brand" type="submit">Search</button>
+                    </form>
+                </div>
+
+                <% if (blogs.length) { %>
+                    <% const featuredBlog = blogs[0]; %>
+                    <article class="featured-story">
+                        <a class="featured-image-link" href="/blog/<%= featuredBlog._id %>" aria-label="Read <%= featuredBlog.title %>">
+                            <img
+                                class="featured-image"
+                                src="<%= featuredBlog.coverImageURL || '/images/default.png' %>"
+                                alt="<%= featuredBlog.title %> cover image"
+                            >
+                        </a>
+                        <div class="featured-story-content">
+                            <div class="featured-story-meta">
+                                <span class="featured-label"><span aria-hidden="true">✦</span> Featured story</span>
+                                <% if (featuredBlog.createdAt) { %>
+                                    <time datetime="<%= new Date(featuredBlog.createdAt).toISOString() %>"><%= new Date(featuredBlog.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) %></time>
+                                <% } %>
+                            </div>
+                            <h2><a href="/blog/<%= featuredBlog._id %>"><%= featuredBlog.title %></a></h2>
+                            <p><%= featuredBlog.body.length > 180 ? featuredBlog.body.slice(0, 180) + '…' : featuredBlog.body %></p>
+                            <p class="story-author-line">
+                                <span><%= featuredBlog.createdBy ? featuredBlog.createdBy.fullName : 'Blogify member' %></span>
+                                <span><%= featuredBlog.readingTimeMinutes %> min read</span>
+                            </p>
+                            <%- include('./partials/story-engagement', { story: featuredBlog, user: locals.user }) %>
+                            <a class="story-read-link" href="/blog/<%= featuredBlog._id %>">Read story <span aria-hidden="true">→</span></a>
+                        </div>
+                    </article>
+                <% } else { %>
+                    <div class="hero-note">
+                        <span class="hero-note-icon" aria-hidden="true">B</span>
+                        <% if (hasActiveFilters) { %>
+                            <p><strong>No stories found for these filters.</strong><br>Try a broader search to discover more from the community.</p>
+                        <% } else { %>
+                            <p><strong>A good idea deserves a good story.</strong><br>Start writing, or explore the publication as soon as the first story arrives.</p>
+                        <% } %>
+                    </div>
+                <% } %>
+            </div>
+        </section>
+
+        <section class="stories-section container" aria-labelledby="latest-stories">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">Fresh from the community</p>
+                    <h2 id="latest-stories">Latest stories</h2>
+                </div>
+                <% if (locals.user) { %>
+                    <a class="text-link" href="/blog/add-new">Share an idea <span aria-hidden="true">→</span></a>
+                <% } %>
+            </div>
+
+            <% if (blogs.length > 1) { %>
+                <div class="story-grid">
+                    <% blogs.slice(1).forEach(blog => { %>
+                        <article class="story-card">
+                            <a class="story-image-link" href="/blog/<%= blog._id %>" aria-label="Read <%= blog.title %>">
+                                <img
+                                    class="story-image"
+                                    src="<%= blog.coverImageURL || '/images/default.png' %>"
+                                    alt="<%= blog.title %> cover image"
+                                    loading="lazy"
+                                >
+                            </a>
+                            <div class="story-card-body">
+                                <div class="story-card-meta">
+                                    <span class="story-kicker">From the community</span>
+                                    <% if (blog.createdAt) { %>
+                                        <time datetime="<%= new Date(blog.createdAt).toISOString() %>"><%= new Date(blog.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) %></time>
+                                    <% } %>
+                                </div>
+                                <h3><a href="/blog/<%= blog._id %>"><%= blog.title %></a></h3>
+                                <p class="story-excerpt"><%= blog.body.length > 170 ? blog.body.slice(0, 170) + '…' : blog.body %></p>
+                                <p class="story-author-line">
+                                    <span><%= blog.createdBy ? blog.createdBy.fullName : 'Blogify member' %></span>
+                                    <span><%= blog.readingTimeMinutes %> min read</span>
+                                </p>
+                                <%- include('./partials/story-engagement', { story: blog, user: locals.user }) %>
+                                <a class="story-read-link" href="/blog/<%= blog._id %>">Read article <span aria-hidden="true">→</span></a>
+                            </div>
+                        </article>
+                    <% }) %>
+                </div>
+            <% } else if (!blogs.length) { %>
+                <div class="empty-state">
+                    <span class="empty-state-mark" aria-hidden="true">B</span>
+                    <% if (hasActiveFilters) { %>
+                        <p class="eyebrow">Search results</p>
+                        <h3>No matching stories</h3>
+                        <p>Try changing your search terms or filters.</p>
+                        <a class="btn btn-brand-outline" href="/">Clear search</a>
+                    <% } else { %>
+                        <p class="eyebrow">The beginning of something</p>
+                        <h3>No stories just yet</h3>
+                        <p>Be the first to share a useful idea with the Blogify community.</p>
+                        <% if (locals.user) { %>
+                            <a class="btn btn-brand" href="/blog/add-new">Write the first story <span aria-hidden="true">→</span></a>
+                        <% } else { %>
+                            <a class="btn btn-brand" href="/user/signup">Get started <span aria-hidden="true">→</span></a>
+                        <% } %>
+                    <% } %>
+                </div>
+            <% } else { %>
+                <div class="more-stories-note">
+                    <p>That’s all for now. Check back for the next story.</p>
+                    <% if (locals.user) { %>
+                        <a class="text-link" href="/blog/add-new">Write the next one <span aria-hidden="true">→</span></a>
+                    <% } %>
+                </div>
+            <% } %>
+            <% if (pagination.totalBlogs > 0) { %>
+                <p class="search-result-count"><%= pagination.totalBlogs %> stor<%= pagination.totalBlogs === 1 ? 'y' : 'ies' %></p>
+            <% } %>
+            <% if (pagination.totalPages > 1) { %>
+                <nav class="story-pagination" aria-label="Story pages">
+                    <% if (pagination.page > 1) { %>
+                        <a class="btn btn-brand-outline" href="/?<%= pagination.query %><%= pagination.query ? '&' : '' %>page=<%= pagination.page - 1 %>">Previous</a>
+                    <% } %>
+                    <span>Page <%= pagination.page %> of <%= pagination.totalPages %></span>
+                    <% if (pagination.page < pagination.totalPages) { %>
+                        <a class="btn btn-brand-outline" href="/?<%= pagination.query %><%= pagination.query ? '&' : '' %>page=<%= pagination.page + 1 %>">Next</a>
+                    <% } %>
+                </nav>
+            <% } %>
+        </section>
+    </main>
+
+    <%- include('./partials/footer') %>
+    <%- include('./partials/scripts') %>
+</body>
+</html>

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <%- include('./partials/head') %>
+    <title>Saved stories — Blogify</title>
+</head>
+<body>
+    <%- include('./partials/nav') %>
+
+    <main class="stories-section container saved-page">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">Your reading list</p>
+                <h1>Saved stories</h1>
+            </div>
+            <a class="text-link" href="/">Explore stories <span aria-hidden="true">→</span></a>
+        </div>
+
+        <% if (blogs.length) { %>
+            <div class="story-grid">
+                <% blogs.forEach(blog => { %>
+                    <article class="story-card">
+                        <a class="story-image-link" href="/blog/<%= blog._id %>" aria-label="Read <%= blog.title %>">
+                            <img class="story-image" src="<%= blog.coverImageURL || '/images/default.png' %>" alt="<%= blog.title %> cover image" loading="lazy">
+                        </a>
+                        <div class="story-card-body">
+                            <div class="story-card-meta">
+                                <span class="story-kicker"><%= blog.category || 'Saved story' %></span>
+                                <% if (blog.createdAt) { %>
+                                    <time datetime="<%= new Date(blog.createdAt).toISOString() %>"><%= new Date(blog.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) %></time>
+                                <% } %>
+                            </div>
+                            <h2><a href="/blog/<%= blog._id %>"><%= blog.title %></a></h2>
+                            <p class="story-excerpt"><%= blog.body.length > 170 ? blog.body.slice(0, 170) + '…' : blog.body %></p>
+                            <p class="story-author-line">
+                                <span><%= blog.createdBy ? blog.createdBy.fullName : 'Blogify member' %></span>
+                                <span><%= blog.readingTimeMinutes %> min read</span>
+                            </p>
+                            <%- include('./partials/story-engagement', { story: blog, user: locals.user }) %>
+                            <a class="story-read-link" href="/blog/<%= blog._id %>">Read story <span aria-hidden="true">→</span></a>
+                        </div>
+                    </article>
+                <% }) %>
+            </div>
+        <% } else { %>
+            <div class="empty-state">
+                <span class="empty-state-mark" aria-hidden="true">▢</span>
+                <p class="eyebrow">A place for later</p>
+                <h2>No saved stories yet</h2>
+                <p>Save a story that you want to come back to, and it will appear here.</p>
+                <a class="btn btn-brand" href="/">Explore stories</a>
+            </div>
+        <% } %>
+    </main>
+
+    <%- include('./partials/footer') %>
+    <%- include('./partials/scripts') %>
+</body>
+</html>

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <%- include('./partials/head') %>
+    <title>Learn: <%= blog.title %> — Blogify</title>
+</head>
+<body>
+    <%- include('./partials/nav') %>
+
+    <main class="learning-page container" data-learning-app data-blog-id="<%= blog._id %>">
+        <a class="back-link" href="/blog/<%= blog._id %>"><span aria-hidden="true">←</span> Back to article</a>
+        <header class="learning-header">
+            <p class="eyebrow"><span class="eyebrow-dot"></span> Article-to-Learning Mode</p>
+            <h1><%= blog.title %></h1>
+            <nav class="learning-mode-tabs" aria-label="Article mode">
+                <a class="learning-mode-tab" href="/blog/<%= blog._id %>">Read mode</a>
+                <span class="learning-mode-tab is-active" aria-current="page">Learn mode</span>
+                <% if (locals.user) { %>
+                    <a class="learning-mode-history" href="/learning/history">Your learning history</a>
+                <% } %>
+            </nav>
+            <p class="learning-intro">Turn this story into a concise study guide, review key ideas, and check your understanding with a short quiz.</p>
+        </header>
+
+        <section class="learning-start-card" aria-labelledby="learning-start-heading">
+            <div>
+                <h2 id="learning-start-heading">Build your study guide</h2>
+                <p>Blogify AI will use this article to create a summary, takeaways, definitions, flashcards, and a quiz. Your article is sent to Groq only after you choose to generate the guide.</p>
+            </div>
+            <button class="btn btn-brand" type="button" data-learning-generate>Generate learning guide</button>
+        </section>
+
+        <p class="learning-status" role="status" aria-live="polite" data-learning-status></p>
+
+        <div class="learning-content" data-learning-content hidden>
+            <section class="learning-card" aria-labelledby="learning-summary-heading">
+                <p class="eyebrow">The big picture</p>
+                <h2 id="learning-summary-heading">Article summary</h2>
+                <p class="learning-summary" data-learning-summary></p>
+            </section>
+
+            <section class="learning-card" aria-labelledby="learning-takeaways-heading">
+                <p class="eyebrow">Remember these</p>
+                <h2 id="learning-takeaways-heading">5 key takeaways</h2>
+                <ol class="learning-takeaways" data-learning-takeaways></ol>
+            </section>
+
+            <section class="learning-card" aria-labelledby="learning-terms-heading">
+                <p class="eyebrow">A quick glossary</p>
+                <h2 id="learning-terms-heading">Important terms</h2>
+                <dl class="learning-terms" data-learning-terms></dl>
+            </section>
+
+            <section class="learning-card" aria-labelledby="learning-flashcards-heading">
+                <p class="eyebrow">Practice active recall</p>
+                <h2 id="learning-flashcards-heading">Flashcards</h2>
+                <p class="learning-section-hint">Select a card to reveal its answer.</p>
+                <div class="learning-flashcards" data-learning-flashcards></div>
+            </section>
+
+            <section class="learning-card" aria-labelledby="learning-quiz-heading">
+                <p class="eyebrow">Check your understanding</p>
+                <h2 id="learning-quiz-heading">Quiz</h2>
+                <form class="learning-quiz-form" data-learning-quiz-form hidden></form>
+                <div class="learning-quiz-results" data-learning-quiz-results hidden></div>
+                <button class="btn btn-brand-outline learning-retry" type="button" data-learning-retry hidden>Retry quiz</button>
+            </section>
+
+            <section class="learning-card" aria-labelledby="learning-related-heading">
+                <p class="eyebrow">Keep exploring</p>
+                <h2 id="learning-related-heading">Related topics</h2>
+                <ul class="learning-related-topics" data-learning-related></ul>
+            </section>
+        </div>
+    </main>
+
+    <%- include('./partials/footer') %>
+    <%- include('./partials/scripts') %>
+</body>
+</html>

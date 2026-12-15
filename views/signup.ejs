@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <%- include('./partials/head') %>
+    <title>Create an Account — Blogify</title>
+</head>
+<body class="auth-page">
+    <%- include('./partials/nav') %>
+
+    <main class="auth-shell container">
+        <aside class="auth-aside">
+            <p class="eyebrow"><span class="eyebrow-dot"></span> Ideas live here</p>
+            <h2>Make room for ideas.<br><span>Share what you learn.</span></h2>
+            <p>Join a thoughtful community of developers exchanging practical lessons and perspectives.</p>
+            <div class="auth-aside-note"><span class="auth-aside-symbol">B</span><span>Read thoughtfully.<br>Write what matters.</span></div>
+        </aside>
+        <section class="auth-card" aria-labelledby="signup-heading">
+            <a class="auth-brand" href="/" aria-label="Blogify home"><span class="brand-mark">B</span> Blogify</a>
+            <p class="eyebrow"><span class="eyebrow-dot"></span> A community of curious minds</p>
+            <h1 id="signup-heading">Create your account</h1>
+            <p class="auth-description">Join Blogify to share your perspective and find stories that inspire you.</p>
+
+            <form action="/user/signup" method="POST">
+                <div class="mb-3">
+                    <label for="fullName" class="form-label">Full name</label>
+                    <input
+                        type="text"
+                        class="form-control"
+                        id="fullName"
+                        name="fullName"
+                        value="<%= locals.formData && typeof locals.formData.fullName === 'string' ? locals.formData.fullName : '' %>"
+                        autocomplete="name"
+                        placeholder="Your name"
+                        minlength="2"
+                        maxlength="80"
+                        required
+                    >
+                </div>
+
+                <div class="mb-3">
+                    <label for="signup-email" class="form-label">Email address</label>
+                    <input
+                        type="email"
+                        class="form-control"
+                        id="signup-email"
+                        name="email"
+                        value="<%= locals.formData && typeof locals.formData.email === 'string' ? locals.formData.email : '' %>"
+                        autocomplete="email"
+                        placeholder="you@example.com"
+                        maxlength="254"
+                        required
+                    >
+                </div>
+
+                <div class="mb-4">
+                    <label for="signup-password" class="form-label">Password</label>
+                    <div class="password-field">
+                        <input
+                            type="password"
+                            class="form-control"
+                            id="signup-password"
+                            name="password"
+                            autocomplete="new-password"
+                            placeholder="Create a password"
+                            minlength="8"
+                            maxlength="128"
+                            required
+                        >
+                        <button class="password-toggle" type="button" data-password-toggle aria-label="Show password" aria-pressed="false">Show</button>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-brand w-100">Create Account</button>
+            </form>
+
+            <p class="auth-switch">Already have an account? <a href="/user/signin">Sign in</a></p>
+        </section>
+    </main>
+
+    <%- include('./partials/footer') %>
+    <%- include('./partials/scripts') %>
+</body>
+</html>

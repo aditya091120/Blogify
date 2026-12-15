@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <%- include('./partials/head') %>
+    <title>Sign In — Blogify</title>
+</head>
+<body class="auth-page">
+    <%- include('./partials/nav') %>
+
+    <main class="auth-shell container">
+        <aside class="auth-aside">
+            <p class="eyebrow"><span class="eyebrow-dot"></span> Ideas live here</p>
+            <h2>Pick up a good story.<br><span>Leave with a new idea.</span></h2>
+            <p>Sign in to find your place in a community of people who enjoy building, learning, and sharing what they discover.</p>
+            <div class="auth-aside-note"><span class="auth-aside-symbol">B</span><span>Read thoughtfully.<br>Write what matters.</span></div>
+        </aside>
+        <section class="auth-card" aria-labelledby="signin-heading">
+            <a class="auth-brand" href="/" aria-label="Blogify home"><span class="brand-mark">B</span> Blogify</a>
+            <p class="eyebrow"><span class="eyebrow-dot"></span> Good to have you back</p>
+            <h1 id="signin-heading">Welcome back</h1>
+            <p class="auth-description">Sign in to pick up where you left off and discover your next favorite story.</p>
+
+            <form action="/user/signin" method="POST">
+                <div class="mb-3">
+                    <label for="signin-email" class="form-label">Email address</label>
+                    <input
+                        type="email"
+                        class="form-control"
+                        id="signin-email"
+                        name="email"
+                        value="<%= locals.formData && typeof locals.formData.email === 'string' ? locals.formData.email : '' %>"
+                        autocomplete="email"
+                        placeholder="you@example.com"
+                        maxlength="254"
+                        required
+                    >
+                </div>
+
+                <div class="mb-4">
+                    <label for="signin-password" class="form-label">Password</label>
+                    <div class="password-field">
+                        <input
+                            type="password"
+                            class="form-control"
+                            id="signin-password"
+                            name="password"
+                            autocomplete="current-password"
+                            placeholder="Enter your password"
+                            maxlength="1024"
+                            required
+                        >
+                        <button class="password-toggle" type="button" data-password-toggle aria-label="Show password" aria-pressed="false">Show</button>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-brand w-100">Sign In</button>
+            </form>
+
+            <p class="auth-switch">New to Blogify? <a href="/user/signup">Create an account</a></p>
+        </section>
+    </main>
+
+    <%- include('./partials/footer') %>
+    <%- include('./partials/scripts') %>
+</body>
+</html>

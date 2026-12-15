@@ -1,0 +1,32 @@
+<div class="story-engagement" data-engagement data-blog-id="<%= story._id %>">
+    <% if (user) { %>
+        <% const liked = typeof isLiked === 'boolean' ? isLiked : Boolean(story.isLiked); %>
+        <% const bookmarked = typeof isBookmarked === 'boolean' ? isBookmarked : Boolean(story.isBookmarked); %>
+        <% const count = typeof likesCount === 'number' ? likesCount : (story.likesCount || 0); %>
+        <button
+            class="engagement-button like-button"
+            type="button"
+            data-engagement-action="like"
+            aria-pressed="<%= liked %>"
+            aria-label="<%= liked ? 'Unlike story' : 'Like story' %>"
+        >
+            <span aria-hidden="true">♥</span>
+            <span data-engagement-count><%= count %></span>
+            <span>Like</span>
+        </button>
+        <button
+            class="engagement-button bookmark-button"
+            type="button"
+            data-engagement-action="bookmark"
+            aria-pressed="<%= bookmarked %>"
+            aria-label="<%= bookmarked ? 'Remove bookmark' : 'Bookmark story' %>"
+        >
+            <span aria-hidden="true"><%= bookmarked ? '▣' : '▢' %></span>
+            <span data-engagement-label><%= bookmarked ? 'Saved' : 'Save' %></span>
+        </button>
+        <span class="engagement-feedback" data-engagement-feedback role="status" aria-live="polite"></span>
+    <% } else { %>
+        <span class="engagement-summary"><span aria-hidden="true">♥</span> <%= story.likesCount || 0 %> likes</span>
+        <a class="engagement-signin" href="/user/signin">Sign in to like or save</a>
+    <% } %>
+</div>

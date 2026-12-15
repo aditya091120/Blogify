@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <%- include('./partials/head') %>
+    <title><%= profileUser.fullName %> — Blogify</title>
+</head>
+<body>
+    <%- include('./partials/nav') %>
+
+    <main class="profile-page container">
+        <section class="profile-header-card" aria-labelledby="profile-name">
+            <img
+                class="profile-picture profile-picture-large"
+                src="<%= profileUser.profileImageURL || '/images/default.png' %>"
+                alt="<%= profileUser.fullName %>'s profile picture"
+            >
+            <div class="profile-header-copy">
+                <p class="eyebrow"><span class="eyebrow-dot"></span> Blogify author</p>
+                <h1 id="profile-name"><%= profileUser.fullName %></h1>
+                <p class="profile-email"><%= profileUser.email %></p>
+                <p class="profile-bio"><%= profileUser.bio || 'This author has not added a bio yet.' %></p>
+            </div>
+            <a class="btn btn-brand-outline profile-edit-link" href="/user/profile/edit">Edit profile</a>
+        </section>
+
+        <section class="profile-stories" aria-labelledby="profile-stories-heading">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">Published writing</p>
+                    <h2 id="profile-stories-heading">Stories <span class="profile-story-count"><%= blogs.length %></span></h2>
+                </div>
+                <a class="text-link" href="/blog/add-new">Write a story <span aria-hidden="true">→</span></a>
+            </div>
+
+            <% if (blogs.length) { %>
+                <div class="story-grid">
+                    <% blogs.forEach(blog => { %>
+                        <article class="story-card">
+                            <a class="story-image-link" href="/blog/<%= blog._id %>" aria-label="Read <%= blog.title %>">
+                                <img
+                                    class="story-image"
+                                    src="<%= blog.coverImageURL || '/images/default.png' %>"
+                                    alt="<%= blog.title %> cover image"
+                                    loading="lazy"
+                                >
+                            </a>
+                            <div class="story-card-body">
+                                <div class="story-card-meta">
+                                    <span class="story-kicker">Published story</span>
+                                    <% if (blog.createdAt) { %>
+                                        <time datetime="<%= new Date(blog.createdAt).toISOString() %>"><%= new Date(blog.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) %></time>
+                                    <% } %>
+                                </div>
+                                <h3><a href="/blog/<%= blog._id %>"><%= blog.title %></a></h3>
+                                <p class="story-excerpt"><%= blog.body.length > 170 ? blog.body.slice(0, 170) + '…' : blog.body %></p>
+                                <p class="story-author-line"><span><%= blog.readingTimeMinutes %> min read</span></p>
+                                <a class="story-read-link" href="/blog/<%= blog._id %>">Read story <span aria-hidden="true">→</span></a>
+                            </div>
+                        </article>
+                    <% }) %>
+                </div>
+            <% } else { %>
+                <div class="empty-state profile-empty-state">
+                    <span class="empty-state-mark" aria-hidden="true">B</span>
+                    <h3>Your stories will live here</h3>
+                    <p>Share your first idea with the Blogify community.</p>
+                    <a class="btn btn-brand" href="/blog/add-new">Create a story <span aria-hidden="true">→</span></a>
+                </div>
+            <% } %>
+        </section>
+    </main>
+
+    <%- include('./partials/footer') %>
+    <%- include('./partials/scripts') %>
+</body>
+</html>

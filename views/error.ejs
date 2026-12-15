@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <%- include('./partials/head') %>
+    <title><%= title %> — Blogify</title>
+</head>
+<body>
+    <%- include('./partials/nav') %>
+
+    <main class="site-error-page container">
+        <p class="eyebrow"><span class="eyebrow-dot"></span> <%= statusCode %></p>
+        <h1><%= title %></h1>
+        <p><%= message %></p>
+        <a class="btn btn-brand" href="/">Return to Blogify</a>
+    </main>
+
+    <%- include('./partials/footer') %>
+    <%- include('./partials/scripts') %>
+</body>
+</html>

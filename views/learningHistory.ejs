@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <%- include('./partials/head') %>
+    <title>Learning History — Blogify</title>
+</head>
+<body>
+    <%- include('./partials/nav') %>
+
+    <main class="learning-history-page container">
+        <header class="learning-header">
+            <p class="eyebrow"><span class="eyebrow-dot"></span> Your progress</p>
+            <h1>Learning history</h1>
+            <p class="learning-intro">Articles you have studied and your recent quiz results.</p>
+        </header>
+
+        <% if (history.length) { %>
+            <div class="learning-history-list">
+                <% history.forEach(entry => { %>
+                    <article class="learning-history-card">
+                        <div class="learning-history-heading">
+                            <div>
+                                <p class="eyebrow">Studied <time datetime="<%= new Date(entry.studiedAt).toISOString() %>"><%= new Date(entry.studiedAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) %></time></p>
+                                <h2>
+                                    <% if (entry.articleURL) { %>
+                                        <a href="<%= entry.articleURL %>"><%= entry.articleTitle %></a>
+                                    <% } else { %>
+                                        <%= entry.articleTitle %>
+                                    <% } %>
+                                </h2>
+                            </div>
+                            <% if (entry.articleURL) { %>
+                                <a class="btn btn-brand-outline" href="<%= entry.articleURL %>">Read article</a>
+                            <% } %>
+                        </div>
+
+                        <% if (entry.attempts.length) { %>
+                            <ul class="learning-attempt-list">
+                                <% entry.attempts.slice().reverse().forEach(attempt => { %>
+                                    <li>
+                                        <span>Quiz score</span>
+                                        <strong><%= attempt.score %> / <%= attempt.total %></strong>
+                                        <time datetime="<%= new Date(attempt.attemptedAt).toISOString() %>"><%= new Date(attempt.attemptedAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) %></time>
+                                    </li>
+                                <% }) %>
+                            </ul>
+                        <% } else { %>
+                            <p class="learning-no-attempts">Study guide viewed; no quiz attempts yet.</p>
+                        <% } %>
+                        <% if (entry.articleURL) { %>
+                            <a class="text-link learning-history-learn-link" href="<%= entry.articleURL.replace('/blog/', '/learn/') %>">Continue learning <span aria-hidden="true">→</span></a>
+                        <% } %>
+                    </article>
+                <% }) %>
+            </div>
+        <% } else { %>
+            <section class="empty-state learning-history-empty">
+                <span class="empty-state-mark" aria-hidden="true">✦</span>
+                <h2>Your learning history starts here</h2>
+                <p>Open any article and choose Learn this article to create a guide and track your progress.</p>
+                <a class="btn btn-brand" href="/">Explore stories</a>
+            </section>
+        <% } %>
+    </main>
+
+    <%- include('./partials/footer') %>
+    <%- include('./partials/scripts') %>
+</body>
+</html>
