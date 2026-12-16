@@ -25,9 +25,9 @@ test("public pages, contact validation, health, and friendly 404s respond safely
             assert.equal(response.status, 200);
             const html = await response.text();
             assert.match(html, /Blogify/);
-            assert.match(html, /https:\/\/www\.googletagmanager\.com\/gtag\/js\?id=G-W5XK4YMXFR/);
-            assert.match(html, /gtag\('config', 'G-W5XK4YMXFR'\)/);
-            assert.equal((html.match(/G-W5XK4YMXFR/g) || []).length, 2);
+            assert.match(html, /https:\/\/www\.googletagmanager\.com\/gtag\/js\?id=G-KJGM9R2XN1/);
+            assert.match(html, /gtag\('config', 'G-KJGM9R2XN1'\)/);
+            assert.equal((html.match(/G-KJGM9R2XN1/g) || []).length, 2);
             if (page === "/privacy") {
                 assert.match(html, /sent to Groq/i);
                 assert.match(html, /cached in MongoDB/i);
@@ -110,9 +110,9 @@ test("authentication pages validate inputs and expired JWTs lose access", async 
             const response = await fetch(`${baseUrl}${page}`);
             assert.equal(response.status, 200);
             const html = await response.text();
-            assert.match(html, /https:\/\/www\.googletagmanager\.com\/gtag\/js\?id=G-W5XK4YMXFR/);
-            assert.match(html, /gtag\('config', 'G-W5XK4YMXFR'\)/);
-            assert.equal((html.match(/G-W5XK4YMXFR/g) || []).length, 2);
+            assert.match(html, /https:\/\/www\.googletagmanager\.com\/gtag\/js\?id=G-KJGM9R2XN1/);
+            assert.match(html, /gtag\('config', 'G-KJGM9R2XN1'\)/);
+            assert.equal((html.match(/G-KJGM9R2XN1/g) || []).length, 2);
         }
 
         const invalidSignup = await fetch(`${baseUrl}/user/signup`, {
